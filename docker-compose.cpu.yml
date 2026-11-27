@@ -1,0 +1,15 @@
+# CPU deployment overrides.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.cpu.yml up -d --build
+#
+# docker-compose.yml already defaults to CPU, so `docker compose up -d` is
+# equivalent; this file makes the CPU choice explicit and disables GPU flags.
+
+services:
+  api:
+    environment:
+      MEDATLAS_GPU_ENABLED: "false"
+  ocr-worker:
+    environment:
+      MEDATLAS_OCR_DEVICE: cpu
+      MEDATLAS_GPU_ENABLED: "false"

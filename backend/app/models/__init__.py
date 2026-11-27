@@ -1,0 +1,23 @@
+from app.db.base import Base
+from app.models.audit import AuditLog
+from app.models.document import Document, DocumentPage
+from app.models.patient import Encounter, Patient
+from app.models.review import FieldRevision, ReviewTask
+from app.models.system import ModelRegistry
+from app.models.task import OCRResult, OCRTask
+from app.models.user import User
+
+__all__ = [
+    "AuditLog",
+    "Base",
+    "Document",
+    "DocumentPage",
+    "Encounter",
+    "FieldRevision",
+    "ModelRegistry",
+    "OCRResult",
+    "OCRTask",
+    "Patient",
+    "ReviewTask",
+    "User",
+]

@@ -1,0 +1,13 @@
+from app.repositories.documents import DocumentRepository
+from app.repositories.patients import PatientRepository
+from app.repositories.reviews import ReviewRepository
+from app.repositories.tasks import TaskRepository
+from app.repositories.users import UserRepository
+
+__all__ = [
+    "DocumentRepository",
+    "PatientRepository",
+    "ReviewRepository",
+    "TaskRepository",
+    "UserRepository",
+]

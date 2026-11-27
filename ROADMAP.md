@@ -1,0 +1,63 @@
+# Roadmap
+
+The roadmap prioritises verified end-to-end behavior over directory breadth.
+Every phase ends with tests and a `PROJECT_STATUS.md` update.
+
+## v0.1 — Foundation + OCR closed loop (current)
+
+- [x] Phase 0: repository, licensing, architecture, environment docs
+- [x] Phase 1: FastAPI + React + database + auth + upload + queue abstraction + dashboard
+- [x] Phase 2 baseline: real OCR, PDF text layer, multi-page, blocks, review, export
+- [x] ECG/chart/imaging contracts and tested algorithm primitives
+- [ ] Docker stack verified end-to-end (blocked locally: Docker daemon not running)
+
+## v0.2 — Deployment hardening
+
+- Run CPU Compose with PostgreSQL, Redis, MinIO and Celery; fix integration defects.
+- Verify GPU OCR image with `onnxruntime-gpu` on a CUDA host.
+- Add Playwright E2E: login → upload → OCR → workspace → revision → export.
+- Add MinIO integration tests and Celery task tests with a Redis test fixture.
+- Add rate limiting / login throttling and refresh-token or session policy.
+- Improve audit log filtering and export audit reports.
+
+## v0.3 — Document intelligence quality
+
+- Table structure model or a licensed open Table Transformer adapter with
+  border/merged-cell/cross-page support.
+- Structured lab report extraction with units, ranges and candidate review.
+- Medical NER evaluation on a public, licensed dataset; no clinical claims.
+- Layout/reading-order improvements and multi-column support.
+- Add document search (text + metadata).
+
+## v0.4 — ECG digitisation MVP
+
+- Image quality assessment and paper-corner detection; explicit quality failures.
+- Grid detection and calibration with confidence, manual override.
+- 12-lead region identification; unknown state when labels cannot be read.
+- Trace extraction, gap handling, artifact flags, signal conversion.
+- ECG workstation with original-image/ waveform comparison, R peaks and export.
+- Evaluation on a licensed ECG image set; report calibration and waveform error
+  separately from algorithm/heart-rate error.
+
+## v0.5 — Temperature charts
+
+- Chart layout, grid and axis detection.
+- Legend/symbol/colour-based measurement-type recognition (`unknown` when unclear).
+- Temperature, pulse, respiration, blood pressure and pain point extraction.
+- Cross-page merge and review UI.
+
+## v0.6 — Medical imaging
+
+- DICOM upload and Study/Series/Instance persistence with access control.
+- Orthanc deployment and API integration.
+- OHIF Viewer entry point.
+- MONAI model registry, explicit weight management and torch-worker inference.
+- Segmentation overlay and review, only after real weights are validated.
+
+## v1.0 — Release readiness
+
+- Full test pyramid including browser E2E and GPU-tagged CI jobs.
+- Security review, dependency audit and PHI handling review.
+- Reproducible Docker images and upgrade/migration guide.
+- Complete API/architecture/deployment documentation.
+- Published feature status with evidence and explicit non-goals.

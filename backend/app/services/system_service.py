@@ -1,0 +1,210 @@
+"""GPU, dependency and feature-status detection.
+
+Nothing in this module fabricates capability: when a provider or binary is not
+present, the report says so.
+"""
+
+from __future__ import annotations
+
+import functools
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import time
+from typing import Any
+
+from sqlalchemy import text
+
+from app.core.config import settings
+from app.storage import probe_storage
+
+
+def _run(command: list[str], timeout: int = 10) -> tuple[bool, str]:
+    if not shutil.which(command[0]):
+        return False, f"{command[0]} not found on PATH"
+    try:
+        result = subprocess.run(
+            command, capture_output=True, text=True, timeout=timeout, check=False
+        )
+        return result.returncode == 0, (result.stdout or result.stderr).strip()
+    except (OSError, subprocess.SubprocessError) as exc:
+        return False, str(exc)
+
+
+def nvidia_smi_info() -> dict[str, Any]:
+    ok, output = _run(
+        [
+            "nvidia-smi",
+            "--query-gpu=name,driver_version,memory.total,compute_cap",
+            "--format=csv,noheader,nounits",
+        ]
+    )
+    if not ok:
+        return {
+            "available": False,
+            "error": output,
+            "gpus": [],
+            "driver_version": None,
+        }
+    gpus = []
+    for line in output.splitlines():
+        parts = [part.strip() for part in line.split(",")]
+        if len(parts) >= 4:
+            gpus.append(
+                {
+                    "name": parts[0],
+                    "driver_version": parts[1],
+                    "memory_total_mb": int(parts[2]) if parts[2].isdigit() else None,
+                    "compute_capability": parts[3],
+                }
+            )
+    _, header = _run(["nvidia-smi"])
+    cuda_version = None
+    match = re.search(r"CUDA Version:\s*([0-9.]+)", header)
+    if match:
+        cuda_version = match.group(1)
+    else:
+        for token in header.replace("|", " ").split():
+            if token[:3] in {"11.", "12.", "13."}:
+                cuda_version = token
+                break
+    return {
+        "available": bool(gpus),
+        "gpus": gpus,
+        "driver_version": gpus[0]["driver_version"] if gpus else None,
+        "cuda_version_reported_by_driver": cuda_version,
+        "error": None,
+    }
+
+
+def onnxruntime_info() -> dict[str, Any]:
+    try:
+        import onnxruntime as ort
+
+        return {
+            "installed": True,
+            "version": getattr(ort, "__version__", None),
+            "available_providers": list(ort.get_available_providers()),
+        }
+    except Exception as exc:
+        return {"installed": False, "version": None, "available_providers": [], "error": str(exc)}
+
+
+def torch_info() -> dict[str, Any]:
+    try:
+        import torch
+
+        return {
+            "installed": True,
+            "version": getattr(torch, "__version__", None),
+            "cuda_available": bool(torch.cuda.is_available()),
+            "device_count": int(torch.cuda.device_count()) if torch.cuda.is_available() else 0,
+        }
+    except Exception:
+        return {"installed": False, "version": None, "cuda_available": False, "device_count": 0}
+
+
+@functools.lru_cache(maxsize=1)
+def _engine_health_cached(engine_name: str) -> dict[str, Any]:
+    from modules.ocr.engines import create_engine
+
+    try:
+        engine = create_engine(engine_name, settings.ocr_device)
+        health = engine.health_check()
+        return {
+            "available": health.available,
+            "engine": health.engine,
+            "version": health.version,
+            "device": health.device,
+            "details": health.details,
+        }
+    except Exception as exc:
+        return {
+            "available": False,
+            "engine": engine_name,
+            "version": None,
+            "device": "none",
+            "details": {"error": str(exc)},
+        }
+
+
+def ocr_engine_status() -> dict[str, Any]:
+    return _engine_health_cached(settings.ocr_engine)
+
+
+def gpu_status() -> dict[str, Any]:
+    smi = nvidia_smi_info()
+    ort = onnxruntime_info()
+    torch = torch_info()
+    cuda_provider = "CUDAExecutionProvider" in ort.get("available_providers", [])
+    ocr = ocr_engine_status()
+    actual_ocr_device = ocr.get("device", "none")
+    return {
+        "gpus": smi.get("gpus", []),
+        "nvidia_driver_version": smi.get("driver_version"),
+        "cuda_version_reported_by_driver": smi.get("cuda_version_reported_by_driver"),
+        "nvidia_smi_available": smi.get("available", False),
+        "nvidia_smi_error": smi.get("error"),
+        "onnxruntime": ort,
+        "torch": torch,
+        "cuda_execution_provider_available": cuda_provider,
+        "ocr_engine": ocr.get("engine"),
+        "ocr_engine_available": ocr.get("available"),
+        "ocr_engine_device": actual_ocr_device,
+        "actual_inference_devices": {
+            "ocr": actual_ocr_device,
+            "medical_imaging": "cuda" if torch.get("cuda_available") else "unavailable",
+        },
+        "notes": [
+            "A host CUDA Toolkit version is not equivalent to the CUDA runtime inside a container.",
+            "The OCR runtime uses onnxruntime; GPU OCR requires onnxruntime-gpu.",
+            "PyTorch/MONAI imaging inference runs only in the optional torch-worker image.",
+        ],
+    }
+
+
+def services_status(db=None) -> dict[str, Any]:
+    status: dict[str, Any] = {}
+    started = time.perf_counter()
+    try:
+        if db is not None:
+            db.execute(text("SELECT 1"))
+        status["database"] = {"ok": True, "detail": settings.database_url.split("://")[0]}
+    except Exception as exc:
+        status["database"] = {"ok": False, "error": str(exc)}
+    status["database"]["latency_ms"] = round((time.perf_counter() - started) * 1000, 2)
+
+    status["storage"] = probe_storage()
+
+    if settings.task_dispatcher == "celery":
+        try:
+            import redis
+
+            client = redis.Redis.from_url(settings.redis_url, socket_connect_timeout=1)
+            client.ping()
+            status["redis"] = {"ok": True}
+        except Exception as exc:
+            status["redis"] = {"ok": False, "error": str(exc)}
+    else:
+        status["redis"] = {
+            "ok": True,
+            "detail": "not required in local dispatcher mode",
+        }
+
+    status["orthanc"] = {
+        "ok": True,
+        "detail": "optional; not configured",
+        "configured": False,
+    }
+    return status
+
+
+def system_environment() -> dict[str, Any]:
+    return {
+        "python_version": sys.version.split()[0],
+        "platform": platform.platform(),
+        "machine": platform.machine(),
+        "processor": platform.processor(),
+    }

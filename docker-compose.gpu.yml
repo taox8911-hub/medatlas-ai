@@ -1,0 +1,36 @@
+# NVIDIA GPU deployment overrides.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+#
+# Requires the NVIDIA Container Toolkit on the host.
+#
+# Only the OCR worker is rebuilt with CUDA + onnxruntime-gpu. The API remains a
+# CPU image. Detection of a host GPU is not proof of GPU inference; verify with
+# scripts/check_gpu.py and the System page after startup.
+
+services:
+  api:
+    environment:
+      MEDATLAS_GPU_ENABLED: "true"
+  ocr-worker:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.ocr-worker-gpu
+    environment:
+      MEDATLAS_OCR_DEVICE: cuda
+      MEDATLAS_GPU_ENABLED: "true"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+  torch-worker:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

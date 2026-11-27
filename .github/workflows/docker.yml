@@ -1,0 +1,56 @@
+name: Docker images
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "modules/**"
+      - "frontend/**"
+      - "infrastructure/**"
+      - "docker-compose*.yml"
+      - ".github/workflows/docker.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - "modules/**"
+      - "frontend/**"
+      - "infrastructure/docker/**"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: backend/Dockerfile
+          push: false
+          tags: medatlas-api:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infrastructure/docker/Dockerfile.frontend
+          push: false
+          tags: medatlas-frontend:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Validate Compose files
+        env:
+          POSTGRES_PASSWORD: ci-password
+          MEDATLAS_SECRET_KEY: ci-only-secret-key-that-is-long-enough-123456
+          MINIO_ROOT_USER: medatlas
+          MINIO_ROOT_PASSWORD: ci-minio-password
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.cpu.yml config --quiet
+          docker compose -f docker-compose.yml -f docker-compose.gpu.yml config --quiet

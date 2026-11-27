@@ -1,0 +1,54 @@
+"""Task dispatch: local thread pool for development, Celery for deployments."""
+
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor
+from typing import Protocol
+
+from app.core.config import settings
+from app.core.logging import get_logger
+
+logger = get_logger(__name__)
+
+
+class TaskDispatcher(Protocol):
+    def dispatch_ocr(self, task_id: str) -> str | None: ...
+
+
+class LocalDispatcher:
+    """Run OCR in a background thread inside the API process.
+
+    Intended for development and tests only; production compose files use the
+    Celery dispatcher so that inference runs in isolated worker containers.
+    """
+
+    def __init__(self) -> None:
+        self._executor = ThreadPoolExecutor(
+            max_workers=settings.local_worker_threads, thread_name_prefix="ocr-local"
+        )
+
+    def dispatch_ocr(self, task_id: str) -> str | None:
+        from app.services.ocr_service import execute_ocr_task
+
+        self._executor.submit(execute_ocr_task, task_id)
+        return f"local:{task_id}"
+
+
+class CeleryDispatcher:
+    def dispatch_ocr(self, task_id: str) -> str | None:
+        from app.workers.tasks import run_ocr_task
+
+        result = run_ocr_task.apply_async(args=[task_id], queue="ocr")
+        return result.id
+
+
+_dispatcher: TaskDispatcher | None = None
+
+
+def get_dispatcher() -> TaskDispatcher:
+    global _dispatcher
+    if _dispatcher is None:
+        _dispatcher = (
+            CeleryDispatcher() if settings.task_dispatcher == "celery" else LocalDispatcher()
+        )
+    return _dispatcher

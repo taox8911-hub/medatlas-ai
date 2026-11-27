@@ -1,0 +1,42 @@
+[project]
+name = "medatlas-backend"
+version = "0.1.0"
+description = "MedAtlas AI FastAPI backend"
+requires-python = ">=3.10,<3.13"
+license = { text = "Apache-2.0" }
+dependencies = [
+  "fastapi==0.162.5",
+  "uvicorn[standard]==0.54.0",
+  "pydantic==2.14.4",
+  "pydantic-settings==2.15.0",
+  "SQLAlchemy==2.0.58",
+  "alembic==1.20.1",
+  "psycopg[binary]==3.3.9",
+  "python-multipart==0.0.32",
+  "PyJWT==2.15.1",
+  "bcrypt==5.0.0",
+  "redis==8.1.0",
+  "celery==5.7.0",
+  "minio==7.2.20",
+  "pypdfium2==5.15.2",
+  "rapidocr-onnxruntime==1.4.4",
+  "onnxruntime==1.23.2",
+  "numpy==2.2.6",
+  "pillow==12.3.0",
+  "pydicom==3.0.2",
+  "scipy==1.15.3",
+  "httpx==0.28.1",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest==9.2.0",
+  "pytest-cov==7.1.0",
+  "ruff==0.17.6",
+  "mypy==2.4.1",
+  "reportlab==5.1.0",
+  "httpx2==2.14.0",
+]
+
+[tool.setuptools]
+packages = ["app"]

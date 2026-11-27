@@ -1,0 +1,33 @@
+# GPU OCR worker: CUDA runtime + onnxruntime-gpu.
+# The CPU API image stays separate; only the OCR worker needs this image.
+FROM nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONPATH=/app/backend:/app
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        python3.10 \
+        python3-pip \
+        libgl1 \
+        libglib2.0-0 \
+        libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY backend/requirements.txt /tmp/requirements.txt
+RUN python3 -m pip install --no-cache-dir -r /tmp/requirements.txt \
+    && python3 -m pip uninstall -y onnxruntime \
+    && python3 -m pip install --no-cache-dir onnxruntime-gpu==1.23.2
+
+COPY backend /app/backend
+COPY modules /app/modules
+COPY models /app/models
+
+WORKDIR /app/backend
+
+CMD ["celery", "-A", "app.workers.celery_app", "worker", "--loglevel=INFO", "--queues=ocr", "--concurrency=2"]

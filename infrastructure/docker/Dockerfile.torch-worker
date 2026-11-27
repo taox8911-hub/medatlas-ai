@@ -1,0 +1,38 @@
+# Optional PyTorch/MONAI worker image.
+# Model weights are NOT included and are never downloaded at startup.
+FROM pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONPATH=/app/backend:/app
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+RUN pip install --no-cache-dir \
+        "monai==1.4.0" \
+        "nibabel==5.3.2" \
+        "pydicom==3.0.2" \
+        "numpy==2.2.6" \
+        "scipy==1.15.3" \
+        "pandas==2.2.3" \
+        "pypdfium2==5.15.2" \
+        "pillow==12.3.0" \
+        "celery==5.7.0" \
+        "redis==8.1.0" \
+        "SQLAlchemy==2.0.58" \
+        "psycopg[binary]==3.3.9" \
+        "pydantic-settings==2.15.0" \
+        "minio==7.2.20"
+
+COPY backend /app/backend
+COPY modules /app/modules
+COPY models /app/models
+
+WORKDIR /app/backend
+
+CMD ["celery", "-A", "app.workers.celery_app", "worker", "--loglevel=INFO", "--queues=imaging", "--concurrency=1"]

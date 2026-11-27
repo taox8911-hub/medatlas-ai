@@ -1,0 +1,13 @@
+{
+  "name": "rapidocr-ppocrv4",
+  "task": "ocr",
+  "framework": "onnxruntime",
+  "version": "PP-OCRv4 (rapidocr-onnxruntime 1.4.4)",
+  "package": "rapidocr-onnxruntime==1.4.4",
+  "distribution": "bundled",
+  "license": "Apache-2.0",
+  "source_url": "https://github.com/RapidAI/RapidOCR",
+  "checksum": null,
+  "target_dir": "python-package (bundled weights)",
+  "notes": "Detection, classification and recognition ONNX weights are shipped inside the wheel; no startup download."
+}

@@ -1,0 +1,53 @@
+export type Language = "zh" | "en";
+
+export const dictionary = {
+  zh: {
+    "app.name": "MedAtlas AI",
+    "app.subtitle": "医疗文档智能识别与医学影像分析平台",
+    "nav.dashboard": "工作台",
+    "nav.documents": "文档工作站",
+    "nav.reviews": "复核工作站",
+    "nav.patients": "患者管理",
+    "nav.ecg": "ECG 工作站",
+    "nav.temperature": "体温单工作站",
+    "nav.imaging": "医学影像",
+    "nav.system": "系统状态",
+    "common.logout": "退出登录",
+    "common.refresh": "刷新",
+    "common.loading": "加载中",
+    "common.empty": "暂无数据",
+    "common.error": "加载失败",
+    "role.admin": "管理员",
+    "role.researcher": "研究员",
+    "role.reviewer": "复核员",
+    "role.viewer": "查看者",
+    "login.title": "登录医疗数据工作站",
+    "login.subtitle": "仅限授权研究人员使用。所有 AI 输出均需人工复核，不构成临床诊断。",
+  },
+  en: {
+    "app.name": "MedAtlas AI",
+    "app.subtitle": "Medical Document Intelligence & Imaging Platform",
+    "nav.dashboard": "Dashboard",
+    "nav.documents": "Documents",
+    "nav.reviews": "Review",
+    "nav.patients": "Patients",
+    "nav.ecg": "ECG",
+    "nav.temperature": "Temperature Charts",
+    "nav.imaging": "Imaging",
+    "nav.system": "System",
+    "common.logout": "Sign out",
+    "common.refresh": "Refresh",
+    "common.loading": "Loading",
+    "common.empty": "No data",
+    "common.error": "Failed to load",
+    "role.admin": "Administrator",
+    "role.researcher": "Researcher",
+    "role.reviewer": "Reviewer",
+    "role.viewer": "Viewer",
+    "login.title": "Sign in to the workstation",
+    "login.subtitle":
+      "Authorised research use only. AI outputs require human review and are not clinical diagnoses.",
+  },
+} as const;
+
+export type TranslationKey = keyof (typeof dictionary)["zh"];

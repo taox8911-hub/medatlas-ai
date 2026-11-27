@@ -1,0 +1,222 @@
+name: medatlas-ai
+
+x-backend-env: &backend-env
+  MEDATLAS_ENVIRONMENT: production
+  MEDATLAS_DATABASE_URL: postgresql+psycopg://medatlas:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/medatlas
+  MEDATLAS_SECRET_KEY: ${MEDATLAS_SECRET_KEY:?set MEDATLAS_SECRET_KEY in .env}
+  MEDATLAS_BOOTSTRAP_ADMIN_USERNAME: ${MEDATLAS_BOOTSTRAP_ADMIN_USERNAME:-admin}
+  MEDATLAS_BOOTSTRAP_ADMIN_PASSWORD: ${MEDATLAS_BOOTSTRAP_ADMIN_PASSWORD:-}
+  MEDATLAS_STORAGE_BACKEND: minio
+  MEDATLAS_MINIO_ENDPOINT: minio:9000
+  MEDATLAS_MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}
+  MEDATLAS_MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
+  MEDATLAS_MINIO_BUCKET: medatlas
+  MEDATLAS_TASK_DISPATCHER: celery
+  MEDATLAS_REDIS_URL: redis://redis:6379/0
+  MEDATLAS_CELERY_BROKER_URL: redis://redis:6379/0
+  MEDATLAS_CELERY_RESULT_BACKEND: redis://redis:6379/1
+  MEDATLAS_CORS_ORIGINS: http://localhost:5173,http://localhost:8080
+  MEDATLAS_LOG_LEVEL: INFO
+  MEDATLAS_MAX_UPLOAD_MB: ${MEDATLAS_MAX_UPLOAD_MB:-50}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: medatlas
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: medatlas
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U medatlas -d medatlas"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.2-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio:RELEASE.2024-12-18T13-15-44Z
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
+    volumes:
+      - minio_data:/data
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9000/minio/health/live || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      <<: *backend-env
+      MEDATLAS_OCR_DEVICE: cpu
+    volumes:
+      - ./models:/app/models:ro
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready')",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  ocr-worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command:
+      [
+        "celery",
+        "-A",
+        "app.workers.celery_app",
+        "worker",
+        "--loglevel=INFO",
+        "--queues=ocr",
+        "--concurrency=2",
+      ]
+    environment:
+      <<: *backend-env
+      MEDATLAS_OCR_DEVICE: ${MEDATLAS_OCR_DEVICE:-cpu}
+    volumes:
+      - ./models:/app/models:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # The ECG and chart pipelines are not implemented in this release.  These
+  # workers are wired to their queues but no task is produced by the API, and
+  # the Celery tasks fail explicitly instead of returning fabricated results.
+  ecg-worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command:
+      [
+        "celery",
+        "-A",
+        "app.workers.celery_app",
+        "worker",
+        "--loglevel=INFO",
+        "--queues=ecg",
+        "--concurrency=1",
+      ]
+    environment:
+      <<: *backend-env
+      MEDATLAS_OCR_DEVICE: cpu
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  chart-worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command:
+      [
+        "celery",
+        "-A",
+        "app.workers.celery_app",
+        "worker",
+        "--loglevel=INFO",
+        "--queues=chart",
+        "--concurrency=1",
+      ]
+    environment:
+      <<: *backend-env
+      MEDATLAS_OCR_DEVICE: cpu
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Optional PyTorch/MONAI worker. It contains no model weights and no
+  # implemented imaging inference; enable explicitly with --profile torch.
+  torch-worker:
+    profiles: ["torch"]
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.torch-worker
+    command:
+      [
+        "celery",
+        "-A",
+        "app.workers.celery_app",
+        "worker",
+        "--loglevel=INFO",
+        "--queues=imaging",
+        "--concurrency=1",
+      ]
+    environment:
+      <<: *backend-env
+    volumes:
+      - ./models:/app/models:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Optional DICOM server. Enable with --profile dicom.
+  orthanc:
+    profiles: ["dicom"]
+    image: orthanc/orthanc:1.12.4
+    ports:
+      - "8042:8042"
+      - "4242:4242"
+    volumes:
+      - orthanc_data:/var/lib/orthanc/db
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
+  orthanc_data:
