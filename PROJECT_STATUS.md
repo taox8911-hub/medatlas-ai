@@ -84,7 +84,7 @@ verify its business output. "Interface exists" is never reported as complete.
 | Date/time association and inferred timestamps | `implemented_tested` — inferred values flagged |
 | Manual point corrections | `implemented_tested` — append-only DB records and API |
 | Same-document cross-page merge | `implemented_tested` — timestamps sorted, conflicts warned |
-| Real scanned charts / rotated photos | `not_implemented` — no accuracy claim |
+| Real scans / rotated photos | `not_implemented` — no accuracy claim. The target Chinese hospital layout is supported through a dedicated adapter. |
 
 ## Medical imaging
 
@@ -137,7 +137,7 @@ verify its business output. "Interface exists" is never reported as complete.
 
 ```text
 python -m pytest -q
-65 passed
+68 passed
 
 cd frontend
 npm test          -> 7 passed (2 files)
@@ -166,6 +166,12 @@ Temperature chart (Celery chart-worker, synthetic structured chart):
   2 blood-pressure readings; correction and CSV export verified
   process time -> ~3.1 s (CPU)
   2-page merge -> 25 sorted points (unit/API tests)
+
+Target Chinese hospital layout (de-identified sample, local validation):
+  42 columns (7 days x 6 four-hour slots)
+  temperature / pulse / respiration / pain extracted
+  14 blood-pressure readings (date-level association)
+  measurement type marker match ambiguous -> manual axillary confirmation
 ```
 
 Browser verification (manual, in-app Chromium): login as admin → dashboard →
@@ -189,9 +195,11 @@ Automated browser E2E (Playwright) is still not implemented.
 7. DICOM de-identification is a helper, not a validated PS3.15 profile.
 8. ECG is validated on synthetic/clean 12-lead scans only; real phone-photo
    distortion, non-colour grids and non-standard layouts are not accuracy-validated.
-   Temperature charts are validated on synthetic structured charts; scanned/rotated
-   real charts are not yet validated. Medical-imaging pipelines remain unimplemented
-   and no imaging model weights are bundled.
+   Temperature charts are validated on synthetic structured charts and one
+   de-identified target-hospital sample; other hospitals and rotated scans are not
+   yet validated. Pulse and heart-rate markers are not separated, pain values can
+   carry a glyph-baseline offset, and blood pressure is date-level only.
+   Medical-imaging pipelines remain unimplemented and no imaging model weights are bundled.
 9. No full i18n coverage and no browser-driven E2E test yet.
 10. Python direct dependencies are pinned exactly; a hash-locked transitive lockfile
     (pip-compile/uv lock) is not yet provided. The frontend uses a committed

@@ -123,6 +123,7 @@ def execute_temperature_record(record_id: str) -> None:
             respiration_max=float(options.get("respiration_max", 40.0)),
             pain_min=float(options.get("pain_min", 0.0)),
             pain_max=float(options.get("pain_max", 10.0)),
+            measurement_type_override=options.get("measurement_type_override"),
         )
         engine = create_engine(settings.ocr_engine, settings.ocr_device)
         chart = analyze_temperature_chart(

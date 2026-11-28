@@ -54,6 +54,26 @@ recognised value remains intact.
 - `POST /api/v1/temperature/merge`
 - `GET /api/v1/temperature/{id}/export?format=json|csv`
 
+## Real hospital layout adapter (Phase 4.1)
+
+`modules/medical_chart/temperature/hospital_layout.py` handles the common
+7-day × 6-slot Chinese hospital chart:
+
+- 42 time columns (03/07/11/15/19/23), red day separators;
+- printed admission date + day/time headers → timestamps;
+- three left axes detected by OCR label position/value ranges: respiration,
+  pulse, temperature; pain axis below the plot;
+- bottom symbol legend; curves by colour and y-range (blue temperature X,
+  red pulse, black respiration, blue pain P);
+- blood-pressure table row extracted from `sys/dia` text; only the date is
+  associated because each cell may hold two readings;
+- temperature measurement type is inferred by matching the curve marker shape to
+  legend symbol templates; if ambiguous it remains `unknown` and the API accepts
+  `measurement_type_override` (axillary/oral/rectal/tympanic).
+
+The generic structured-chart parser is attempted first; the hospital adapter is
+used as a fallback. Unknown or incompatible layouts fail explicitly.
+
 ## Verified behavior
 
 Synthetic structured chart (13 columns, 8 temperature rows, English/Chinese
@@ -64,12 +84,19 @@ legend support):
   pain within 0.4;
 - 2 blood-pressure readings with timestamps;
 - 2-page TIFF merge produced 25 sorted points with one overlapping timestamp;
-- corrections and exports verified through the API.
+- corrections and exports verified through the API;
+- one de-identified target-hospital chart produced 42 time columns, four curves
+  and 14 blood-pressure readings; marker-shape type inference was ambiguous, so
+  the API accepted a manual axillary confirmation.
 
 ## Not implemented / limitations
 
-- Real scanned/rotated charts, symbol-only legends and handwriting are not
-  validated; no clinical accuracy claim.
+- One target-hospital sample is validated; other hospitals, rotated scans and
+  handwriting are not.
+- Pulse and heart-rate share the red curve and are not separated.
+- Pain glyphs sit above the axis baseline; values can carry a small offset.
+- Blood pressure is associated to the date, not the exact time of day.
+- No clinical accuracy claim.
 - Multi-level headers, temperature measurement symbols that differ from legend
   text, and cross-week duplicate resolution need more work.
 - Merge currently requires records from the same document; cross-document merge

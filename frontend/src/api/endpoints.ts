@@ -195,6 +195,7 @@ export const temperatureApi = {
       respiration_max?: number;
       pain_min?: number;
       pain_max?: number;
+      measurement_type_override?: string;
     },
   ) => {
     const { data } = await apiClient.post<TemperatureRecordSummary>(

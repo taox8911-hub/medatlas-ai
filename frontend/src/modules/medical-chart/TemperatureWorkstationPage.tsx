@@ -83,6 +83,7 @@ export function TemperatureWorkstationPage() {
   const [tempMax, setTempMax] = useState<number | null>(42);
   const [pulseMin, setPulseMin] = useState<number | null>(40);
   const [pulseMax, setPulseMax] = useState<number | null>(140);
+  const [measurementType, setMeasurementType] = useState<string | undefined>();
   const [mergeIds, setMergeIds] = useState<string[]>([]);
   const [editPoint, setEditPoint] = useState<{
     series: string;
@@ -143,6 +144,7 @@ export function TemperatureWorkstationPage() {
         temperature_max_c: tempMax ?? undefined,
         pulse_min_bpm: pulseMin ?? undefined,
         pulse_max_bpm: pulseMax ?? undefined,
+        measurement_type_override: measurementType,
       }),
     onSuccess: (created) => {
       message.success("体温单识别任务已提交");
@@ -344,8 +346,8 @@ export function TemperatureWorkstationPage() {
     <>
       <PageHeader
         title="体温单识别工作站"
-        description="识别体温单网格、图例、测量类型、体温/脉搏/呼吸/疼痛曲线、血压与日期；支持人工修订和同文档跨页合并。"
-        actions={<Tag color="purple">Phase 4 MVP</Tag>}
+        description="识别目标医院体温单版式（7 天 × 6 时段、三纵轴、底部符号图例、血压行），以及结构化体温单；支持人工修订、测量类型确认和同文档跨页合并。"
+        actions={<Tag color="purple">Phase 4.1 · 目标医院版式</Tag>}
       />
 
       <div className="panel" style={{ marginBottom: 16 }}>
@@ -389,6 +391,20 @@ export function TemperatureWorkstationPage() {
               <span className="muted">脉搏范围</span>
               <InputNumber min={0} max={250} value={pulseMin} onChange={setPulseMin} />
               <InputNumber min={20} max={300} value={pulseMax} onChange={setPulseMax} />
+              <span className="muted">体温类型</span>
+              <Select
+                allowClear
+                placeholder="自动识别"
+                style={{ width: 120 }}
+                value={measurementType}
+                onChange={setMeasurementType}
+                options={[
+                  { value: "axillary", label: "腋温" },
+                  { value: "oral", label: "口温" },
+                  { value: "rectal", label: "肛温" },
+                  { value: "tympanic", label: "耳温" },
+                ]}
+              />
             </Space>
             <Space>
               <Button

@@ -297,6 +297,7 @@ class TemperatureProcessRequest(BaseModel):
     respiration_max: float = Field(default=40.0, ge=1, le=100)
     pain_min: float = Field(default=0.0, ge=0, le=10)
     pain_max: float = Field(default=10.0, ge=1, le=10)
+    measurement_type_override: Literal["axillary", "oral", "rectal", "tympanic"] | None = None
 
 
 class TemperatureCorrectionCreate(BaseModel):

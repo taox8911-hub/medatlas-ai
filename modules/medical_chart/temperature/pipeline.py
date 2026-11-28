@@ -77,6 +77,7 @@ class TemperatureAnalysisOptions:
     respiration_max: float = 40.0
     pain_min: float = 0.0
     pain_max: float = 10.0
+    measurement_type_override: str | None = None
 
 
 @dataclass
@@ -450,6 +451,59 @@ def _temperature_axis_from_ocr(
 
 
 def analyze_temperature_chart(
+    image_bytes: bytes,
+    *,
+    source_document_id: str,
+    page_number: int = 1,
+    options: TemperatureAnalysisOptions | None = None,
+    ocr_engine: OCREngine | None = None,
+) -> TemperatureRecord:
+    """Try the structured-chart parser, then the hospital-layout adapter."""
+    result: TemperatureRecord
+    try:
+        result = _analyze_structured_chart(
+            image_bytes,
+            source_document_id=source_document_id,
+            page_number=page_number,
+            options=options,
+            ocr_engine=ocr_engine,
+        )
+    except QualityInsufficientError as structured_error:
+        try:
+            from modules.medical_chart.temperature.hospital_layout import (
+                analyze_hospital_vitals,
+            )
+
+            result = analyze_hospital_vitals(
+                image_bytes,
+                source_document_id=source_document_id,
+                page_number=page_number,
+                options=options,
+                ocr_engine=ocr_engine,
+            )
+        except Exception as hospital_error:
+            raise QualityInsufficientError(
+                f"{structured_error} | Hospital layout fallback: {hospital_error}"
+            ) from hospital_error
+    if options and options.measurement_type_override:
+        result.measurement_type = options.measurement_type_override
+        result.axis["temperature_type"] = {
+            "method": "manual_override",
+            "value": options.measurement_type_override,
+        }
+        result.warnings = [
+            warning
+            for warning in result.warnings
+            if "measurement type could not be matched" not in warning
+            and "not inferred from the symbol legend" not in warning
+        ]
+        result.warnings.append(
+            f"Temperature measurement type manually confirmed as {options.measurement_type_override}."
+        )
+    return result
+
+
+def _analyze_structured_chart(
     image_bytes: bytes,
     *,
     source_document_id: str,

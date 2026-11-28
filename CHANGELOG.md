@@ -33,7 +33,19 @@ All notable changes to this project are documented here. The format follows
   Orthanc client.
 - Docker CPU/GPU compose topology, worker images, nginx frontend image and
   environment detection scripts.
-- Initial Alembic migration, 65 backend tests and 7 frontend tests.
+- Initial Alembic migration, 68 backend tests and 7 frontend tests.
+
+### Added in Phase 4.1 (real hospital vital-sign layout)
+
+- Dedicated adapter for the 7-day × 6 four-hour Chinese hospital chart layout:
+  bottom symbol legend, three left axes (respiration/pulse/temperature), pain
+  row, red day separators and blood-pressure table.
+- Time-grid selection, date/time reconstruction from the printed admission date
+  and 03/07/11/15/19/23 pattern, per-series axis calibration and y-range
+  colour extraction.
+- Marker-template temperature-type inference with an explicit manual override
+  (`measurement_type_override`) when the legend symbols are ambiguous.
+- Synthetic hospital-layout fixture and adapter regression tests.
 
 ### Added in Temperature Phase 4
 

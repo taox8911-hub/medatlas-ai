@@ -112,7 +112,9 @@ def feature_statuses() -> list[FeatureStatus]:
                 "Grid/layout detection, legend OCR, measurement-type recognition (unknown when "
                 "unclear), temperature/pulse/respiration/pain curves, blood-pressure text, "
                 "date mapping with inferred-time flags, manual corrections and same-document "
-                "cross-page merge. Validated on synthetic structured charts."
+                "cross-page merge. Supports a structured-chart adapter and a Chinese hospital "
+                "7-day/6-slot layout with bottom symbol legend and three left axes; measurement "
+                "type can be manually confirmed when marker matching is ambiguous."
             ),
             endpoints=[
                 "/api/v1/documents/{id}/temperature",
