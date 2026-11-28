@@ -19,6 +19,7 @@ import {
   Space,
   Table,
   Tag,
+  Tooltip,
   Upload,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
@@ -202,14 +203,16 @@ export function ImagingWorkstationPage() {
                   <Tag>Orthanc 未配置</Tag>
                 )}
                 {study?.viewer_url ? (
-                  <Button
-                    size="small"
-                    icon={<LinkOutlined />}
-                    href={study.viewer_url}
-                    target="_blank"
-                  >
-                    OHIF 打开
-                  </Button>
+                  <Tooltip title="OHIF 由 Orthanc 提供，可能需要 Orthanc 登录（本地默认 orthanc/orthanc）">
+                    <Button
+                      size="small"
+                      icon={<LinkOutlined />}
+                      href={study.viewer_url}
+                      target="_blank"
+                    >
+                      OHIF 打开
+                    </Button>
+                  </Tooltip>
                 ) : (
                   <Tag>OHIF 未配置</Tag>
                 )}

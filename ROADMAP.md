@@ -57,9 +57,9 @@ Every phase ends with tests and a `PROJECT_STATUS.md` update.
 
 - [x] DICOM upload and Study/Series/Instance persistence with access control
 - [x] Anonymised storage, integrity checks and authenticated preview/download
-- [x] Optional Orthanc upload/status integration and configurable OHIF launch URL
+- [x] Orthanc + DICOMweb deployment, anonymised upload and OHIF launch URL
 - [x] Model registry metadata and runtime/weight inspection
-- [ ] Verified Orthanc/OHIF deployment
+- [x] Verified Orthanc + DICOMweb deployment (OHIF via Orthanc plugin)
 - [ ] MONAI model-specific adapter, explicit weight management and torch-worker inference
 - [ ] Segmentation overlay and review, only after real weights are validated
 

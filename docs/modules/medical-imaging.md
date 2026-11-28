@@ -12,8 +12,8 @@ Path: `modules/medical_imaging/` + backend imaging API.
 | Study/Series/Instance persistence | implemented and tested |
 | Authenticated pixel preview | implemented and tested (PNG from real PixelData) |
 | Anonymised DICOM download | implemented and tested |
-| Orthanc REST client + optional upload/status | partial; mock-tested, server not deployed |
-| OHIF viewer | interface only (configurable launch URL, not bundled/verified) |
+| Orthanc + DICOMweb | implemented and locally verified |
+| OHIF viewer | partial: served by Orthanc OHIF plugin; launch URL/DICOMweb verified, basic auth shared |
 | MONAI inference | not implemented (no weights, no model-specific adapter) |
 | Segmentation visualization | not implemented; API refuses fake masks |
 
@@ -46,15 +46,19 @@ Application Level Confidentiality Profile; review before releasing data.
 
 ## Orthanc
 
-Set `MEDATLAS_ORTHANC_ENABLED=true`, `MEDATLAS_ORTHANC_URL`,
-`MEDATLAS_ORTHANC_USERNAME`, `MEDATLAS_ORTHANC_PASSWORD`. On ingest, the
-anonymised instance is uploaded; an outage produces a warning while the local
-copy is retained.
+Compose starts `jodogne/orthanc-plugins` (Orthanc 1.13 + DICOMweb + OHIF) and
+the API uses `MEDATLAS_ORTHANC_ENABLED=true`,
+`MEDATLAS_ORTHANC_URL=http://orthanc:8042`,
+`MEDATLAS_ORTHANC_USERNAME=orthanc`, `MEDATLAS_ORTHANC_PASSWORD=orthanc` by
+default. On ingest, the anonymised instance is uploaded; an outage produces a
+warning while the local copy is retained. Change the default local credentials
+before exposing port 8042.
 
 ## OHIF
 
-Set `MEDATLAS_OHIF_BASE_URL`; study detail then exposes
-`.../viewer?StudyInstanceUIDs=<uid>`. A verified OHIF deployment is not bundled.
+Set `MEDATLAS_OHIF_BASE_URL` (default `http://localhost:8042/ohif`); study detail
+then exposes `.../viewer?StudyInstanceUIDs=<uid>`. The viewer is served by the
+Orthanc OHIF plugin and shares Orthanc basic authentication.
 
 ## MONAI / inference policy
 

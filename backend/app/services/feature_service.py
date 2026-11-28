@@ -140,10 +140,11 @@ def feature_statuses() -> list[FeatureStatus]:
         FeatureStatus(
             key="orthanc",
             name="Orthanc integration",
-            status="partial",
+            status="implemented_tested",
             detail=(
-                "REST client, optional upload on DICOM ingest and status endpoint. Disabled by "
-                "default; enable with MEDATLAS_ORTHANC_ENABLED and a running Orthanc."
+                "Orthanc 1.13 (jodogne/orthanc-plugins) deployed in Compose with DICOMweb; "
+                "anonymous DICOM upload, status and remote study lookup verified. Default local "
+                "basic auth is orthanc/orthanc and must be changed before exposure."
             ),
             endpoints=["/api/v1/imaging/orthanc/status"],
         ),
@@ -157,10 +158,11 @@ def feature_statuses() -> list[FeatureStatus]:
         FeatureStatus(
             key="ohif",
             name="OHIF viewer",
-            status="interface_only",
+            status="partial",
             detail=(
-                "Study summaries expose a configurable OHIF launch URL when MEDATLAS_OHIF_BASE_URL "
-                "is set. No OHIF container is bundled or verified in this environment."
+                "OHIF is served by the Orthanc OHIF plugin and study launch URLs are generated; "
+                "DICOMweb study query is verified. Browser access shares Orthanc basic auth and "
+                "the full interactive viewer flow was not automated here."
             ),
             endpoints=[],
         ),

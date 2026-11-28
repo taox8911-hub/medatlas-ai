@@ -93,7 +93,7 @@ verify its business output. "Interface exists" is never reported as complete.
 | DICOM metadata parsing | `implemented_tested` | Synthetic CT dataset; integrity and required tags |
 | DICOM PHI replacement | `implemented_tested` | Replaces patient/institution tags; **not** validated against PS3.15 full profile |
 | DICOM upload API / Study-Series-Instance persistence | `implemented_tested` | Upload, anonymised storage, list/detail, preview, DICOM download, audit |
-| Orthanc REST client | `partial` | Optional upload on DICOM ingest + status API; mock-tested; not deployed |
+| Orthanc REST client | `implemented_tested` | Orthanc 1.13 + DICOMweb deployed in Compose; anonymised upload/status/study query verified |
 | OHIF Viewer | `not_implemented` | —|
 | MONAI inference | `not_implemented` | Adapter contract only; no torch/MONAI in verified env, no weights |
 | Segmentation visualization | `not_implemented` | —|
@@ -178,6 +178,12 @@ DICOM/imaging API (local tests):
   duplicate SOP Instance -> idempotent response
   preview -> PNG from real pixel data; DICOM download -> anonymised bytes
   model registry -> inference rejected without weights/runtime (no fake mask)
+
+Orthanc/OHIF (Docker):
+  Orthanc 1.13 + DICOMweb + OHIF -> available
+  anonymised DICOM upload -> instance ID returned, no warnings
+  DICOMweb /dicom-web/studies -> 200 with uploaded study
+  OHIF launch URL -> generated .../ohif/viewer?StudyInstanceUIDs=...
 ```
 
 Browser verification (manual, in-app Chromium): login as admin → dashboard →
@@ -205,8 +211,10 @@ Automated browser E2E (Playwright) is still not implemented.
    de-identified target-hospital sample; other hospitals and rotated scans are not
    yet validated. Pulse and heart-rate markers are not separated, pain values can
    carry a glyph-baseline offset, and blood pressure is date-level only.
-   Medical imaging supports DICOM ingest/browse/preview, but Orthanc/OHIF are not
-   deployed/verified and no segmentation model or weight is bundled.
+   Medical imaging supports DICOM ingest/browse/preview and Orthanc/DICOMweb/OHIF
+   locally; MONAI inference remains blocked because no validated model weights or
+   model-specific adapter are bundled. OHIF interactive loading was not automated
+   because it shares Orthanc basic authentication.
 9. No full i18n coverage and no browser-driven E2E test yet.
 10. Python direct dependencies are pinned exactly; a hash-locked transitive lockfile
     (pip-compile/uv lock) is not yet provided. The frontend uses a committed

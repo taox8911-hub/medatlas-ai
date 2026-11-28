@@ -91,8 +91,10 @@ All notable changes to this project are documented here. The format follows
 - DICOM ingestion with integrity validation, PHI replacement, SHA-256, anonymised
   storage and Study/Series/Instance persistence.
 - Authenticated pixel preview, DICOM download, study/series/instance APIs and audit.
-- Optional Orthanc upload/status integration (disabled by default) and configurable
-  OHIF launch URL.
+- Orthanc 1.13 with DICOMweb and OHIF deployed in Compose; anonymised upload,
+  status and remote study query verified; study launch URLs generated.
+- MONAI model registry/runtime inspection and inference rejection when weights or
+  a model-specific adapter are unavailable.
 - Imaging model registry, runtime/weights inspection and blocked inference requests;
   no fake segmentation is produced without weights and an adapter.
 - Imaging workstation for DICOM upload, study/series/instance browsing, preview and

@@ -37,12 +37,14 @@ Services: `postgres`, `redis`, `minio`, `api`, `ocr-worker`, `ecg-worker`,
 pipeline; the chart worker is wired but temperature-chart recognition is not
 implemented and no task is produced by the API.
 
-Optional profiles:
+Orthanc is part of the default stack (`jodogne/orthanc-plugins`, DICOMweb + OHIF):
 
-```bash
-# Orthanc DICOM server (client integration is partial; API not wired)
-docker compose --profile dicom up -d orthanc
-```
+- HTTP: http://localhost:8042 (local default credentials `orthanc/orthanc`)
+- DICOM: port 4242
+- OHIF: http://localhost:8042/ohif
+- API uploads anonymised instances automatically when `MEDATLAS_ORTHANC_ENABLED=true`.
+
+Change the default Orthanc credentials before exposing it outside localhost.
 
 ## GPU stack
 
