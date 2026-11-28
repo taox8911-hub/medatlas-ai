@@ -33,7 +33,7 @@ All notable changes to this project are documented here. The format follows
   Orthanc client.
 - Docker CPU/GPU compose topology, worker images, nginx frontend image and
   environment detection scripts.
-- Initial Alembic migration, 68 backend tests and 7 frontend tests.
+- Initial Alembic migration, 72 backend tests and 7 frontend tests.
 
 ### Added in Phase 4.1 (real hospital vital-sign layout)
 
@@ -85,6 +85,18 @@ All notable changes to this project are documented here. The format follows
   `device=cuda`.
 - OCR worker health is reported to the API through a Celery task, including the
   actual ONNX Runtime session providers.
+
+### Added in Phase 5 (medical imaging MVP)
+
+- DICOM ingestion with integrity validation, PHI replacement, SHA-256, anonymised
+  storage and Study/Series/Instance persistence.
+- Authenticated pixel preview, DICOM download, study/series/instance APIs and audit.
+- Optional Orthanc upload/status integration (disabled by default) and configurable
+  OHIF launch URL.
+- Imaging model registry, runtime/weights inspection and blocked inference requests;
+  no fake segmentation is produced without weights and an adapter.
+- Imaging workstation for DICOM upload, study/series/instance browsing, preview and
+  model registry.
 
 ### Known limitations
 

@@ -347,6 +347,120 @@ class TemperatureMergeRequest(BaseModel):
 
 
 # --------------------------------------------------------------------------
+# medical imaging
+# --------------------------------------------------------------------------
+class ImagingInstanceOut(ORMModel):
+    id: str
+    series_id: str
+    sop_instance_uid: str
+    instance_number: int | None
+    rows: int | None
+    columns: int | None
+    photometric_interpretation: str | None
+    bits_allocated: int | None
+    transfer_syntax_uid: str | None
+    size_bytes: int
+    sha256: str
+    anonymized: bool
+    orthanc_instance_id: str | None
+    warnings: list[str]
+    created_at: datetime
+
+
+class ImagingSeriesOut(ORMModel):
+    id: str
+    study_id: str
+    series_instance_uid: str
+    series_number: int | None
+    modality: str | None
+    body_part: str | None
+    description: str | None
+    instance_count: int
+    created_at: datetime
+
+
+class ImagingStudyOut(ORMModel):
+    id: str
+    patient_id: str | None
+    study_instance_uid: str
+    study_date: str | None
+    description: str | None
+    modality: str | None
+    patient_hash: str | None
+    orthanc_id: str | None
+    created_by: str | None
+    created_at: datetime
+
+
+class ImagingStudyDetail(ImagingStudyOut):
+    series: list[ImagingSeriesOut] = []
+    viewer_url: str | None = None
+
+
+class ImagingUploadResult(BaseModel):
+    study: ImagingStudyOut
+    series: ImagingSeriesOut
+    instance: ImagingInstanceOut
+    created: bool
+    warnings: list[str] = []
+
+
+class OrthancStatus(BaseModel):
+    configured: bool
+    enabled: bool
+    available: bool | None = None
+    url: str | None = None
+    error: str | None = None
+    system: dict[str, Any] | None = None
+
+
+class ModelRegistryOut(ORMModel):
+    id: str
+    name: str
+    task_type: str
+    framework: str | None
+    version: str | None
+    source_url: str | None
+    license: str | None
+    checksum: str | None
+    status: str
+    description: str | None
+    model_metadata: dict[str, Any]
+    created_at: datetime
+
+
+class ModelRegistryCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=128)
+    task_type: str = Field(min_length=1, max_length=64)
+    framework: str = Field(default="monai", max_length=64)
+    version: str | None = Field(default=None, max_length=64)
+    source_url: str | None = Field(default=None, max_length=512)
+    license: str | None = Field(default=None, max_length=128)
+    description: str | None = None
+    weight_path: str | None = Field(default=None, max_length=512)
+    checksum: str | None = Field(default=None, max_length=128)
+    metadata: dict[str, Any] = {}
+
+
+class InferenceCreate(BaseModel):
+    series_id: str
+    model_id: str
+    options: dict[str, Any] = {}
+
+
+class InferenceTaskOut(ORMModel):
+    id: str
+    series_id: str
+    model_id: str | None
+    status: str
+    options: dict[str, Any]
+    result: dict[str, Any] | None
+    error_message: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+# --------------------------------------------------------------------------
 # dashboard / system
 # --------------------------------------------------------------------------
 class DashboardStats(BaseModel):

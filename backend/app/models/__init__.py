@@ -2,6 +2,7 @@ from app.db.base import Base
 from app.models.audit import AuditLog
 from app.models.document import Document, DocumentPage
 from app.models.ecg import ECGRecordModel
+from app.models.imaging import ImagingInferenceTask, ImagingInstance, ImagingSeries, ImagingStudy
 from app.models.patient import Encounter, Patient
 from app.models.review import FieldRevision, ReviewTask
 from app.models.system import ModelRegistry
@@ -17,6 +18,10 @@ __all__ = [
     "ECGRecordModel",
     "Encounter",
     "FieldRevision",
+    "ImagingInferenceTask",
+    "ImagingInstance",
+    "ImagingSeries",
+    "ImagingStudy",
     "ModelRegistry",
     "OCRResult",
     "OCRTask",

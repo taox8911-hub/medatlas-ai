@@ -92,8 +92,8 @@ verify its business output. "Interface exists" is never reported as complete.
 | --- | --- | --- |
 | DICOM metadata parsing | `implemented_tested` | Synthetic CT dataset; integrity and required tags |
 | DICOM PHI replacement | `implemented_tested` | Replaces patient/institution tags; **not** validated against PS3.15 full profile |
-| DICOM upload API / Study-Series-Instance persistence | `not_implemented` | Planned Phase 5 |
-| Orthanc REST client | `partial` | Health/upload/query methods; mock-tested; not deployed |
+| DICOM upload API / Study-Series-Instance persistence | `implemented_tested` | Upload, anonymised storage, list/detail, preview, DICOM download, audit |
+| Orthanc REST client | `partial` | Optional upload on DICOM ingest + status API; mock-tested; not deployed |
 | OHIF Viewer | `not_implemented` | —|
 | MONAI inference | `not_implemented` | Adapter contract only; no torch/MONAI in verified env, no weights |
 | Segmentation visualization | `not_implemented` | —|
@@ -109,7 +109,7 @@ verify its business output. "Interface exists" is never reported as complete.
 | Review workstation | `implemented_tested` | Browser approval verified; list/API tests |
 | Patient management | `implemented_tested` | Create/list; UI built and type-checked |
 | System status page | `implemented_tested` | Real GPU/OCR/feature status |
-| ECG / temperature / imaging pages | `partial` | ECG and temperature workstations implemented; imaging remains an honest unavailable state |
+| ECG / temperature / imaging pages | `implemented_tested` | ECG, temperature and DICOM imaging workstations implemented; imaging inference remains blocked |
 | i18n | `partial` | Chinese-first; shell/common strings have EN dictionary; pages not fully translated |
 | E2E browser automation (Playwright) | `not_implemented` | Manual browser verification only; automated browser CI pending |
 
@@ -137,7 +137,7 @@ verify its business output. "Interface exists" is never reported as complete.
 
 ```text
 python -m pytest -q
-68 passed
+72 passed
 
 cd frontend
 npm test          -> 7 passed (2 files)
@@ -146,7 +146,7 @@ npm run lint      -> passed
 npm run build     -> passed (dist generated)
 ruff check        -> passed
 ruff format --check -> passed
-mypy backend/app  -> passed (62 files)
+mypy backend/app  -> passed (66 files)
 docker compose config -> valid (CPU and GPU override combinations)
 docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build -> started
 scripts/smoke_test.py -> all checks passed against a live API
@@ -172,6 +172,12 @@ Target Chinese hospital layout (de-identified sample, local validation):
   temperature / pulse / respiration / pain extracted
   14 blood-pressure readings (date-level association)
   measurement type marker match ambiguous -> manual axillary confirmation
+
+DICOM/imaging API (local tests):
+  upload -> anonymised storage, Study/Series/Instance persisted
+  duplicate SOP Instance -> idempotent response
+  preview -> PNG from real pixel data; DICOM download -> anonymised bytes
+  model registry -> inference rejected without weights/runtime (no fake mask)
 ```
 
 Browser verification (manual, in-app Chromium): login as admin → dashboard →
@@ -199,7 +205,8 @@ Automated browser E2E (Playwright) is still not implemented.
    de-identified target-hospital sample; other hospitals and rotated scans are not
    yet validated. Pulse and heart-rate markers are not separated, pain values can
    carry a glyph-baseline offset, and blood pressure is date-level only.
-   Medical-imaging pipelines remain unimplemented and no imaging model weights are bundled.
+   Medical imaging supports DICOM ingest/browse/preview, but Orthanc/OHIF are not
+   deployed/verified and no segmentation model or weight is bundled.
 9. No full i18n coverage and no browser-driven E2E test yet.
 10. Python direct dependencies are pinned exactly; a hash-locked transitive lockfile
     (pip-compile/uv lock) is not yet provided. The frontend uses a committed

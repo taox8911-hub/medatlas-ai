@@ -462,3 +462,95 @@ export interface TemperatureRecordDetail extends TemperatureRecordSummary {
   report: TemperatureReport | null;
   corrections: TemperatureCorrection[];
 }
+
+export interface ImagingStudy {
+  id: string;
+  patient_id: string | null;
+  study_instance_uid: string;
+  study_date: string | null;
+  description: string | null;
+  modality: string | null;
+  patient_hash: string | null;
+  orthanc_id: string | null;
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface ImagingSeries {
+  id: string;
+  study_id: string;
+  series_instance_uid: string;
+  series_number: number | null;
+  modality: string | null;
+  body_part: string | null;
+  description: string | null;
+  instance_count: number;
+  created_at: string;
+}
+
+export interface ImagingInstance {
+  id: string;
+  series_id: string;
+  sop_instance_uid: string;
+  instance_number: number | null;
+  rows: number | null;
+  columns: number | null;
+  photometric_interpretation: string | null;
+  bits_allocated: number | null;
+  transfer_syntax_uid: string | null;
+  size_bytes: number;
+  sha256: string;
+  anonymized: boolean;
+  orthanc_instance_id: string | null;
+  warnings: string[];
+  created_at: string;
+}
+
+export interface ImagingStudyDetail extends ImagingStudy {
+  series: ImagingSeries[];
+  viewer_url: string | null;
+}
+
+export interface ImagingUploadResult {
+  study: ImagingStudy;
+  series: ImagingSeries;
+  instance: ImagingInstance;
+  created: boolean;
+  warnings: string[];
+}
+
+export interface OrthancStatus {
+  configured: boolean;
+  enabled: boolean;
+  available: boolean | null;
+  url: string | null;
+  error: string | null;
+  system?: Record<string, unknown> | null;
+}
+
+export interface ImagingModel {
+  id: string;
+  name: string;
+  task_type: string;
+  framework: string | null;
+  version: string | null;
+  source_url: string | null;
+  license: string | null;
+  checksum: string | null;
+  status: string;
+  description: string | null;
+  model_metadata: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface InferenceTask {
+  id: string;
+  series_id: string;
+  model_id: string | null;
+  status: string;
+  options: Record<string, unknown>;
+  result: Record<string, unknown> | null;
+  error_message: string | null;
+  created_at: string;
+  updated_at: string;
+}

@@ -125,17 +125,27 @@ def feature_statuses() -> list[FeatureStatus]:
         ),
         FeatureStatus(
             key="dicom",
-            name="DICOM metadata & anonymisation",
+            name="DICOM ingestion & study management",
             status="implemented_tested",
-            detail="pydicom parsing, PHI replacement, integrity checks; no imaging API or viewer yet.",
-            endpoints=[],
+            detail=(
+                "pydicom parsing, PHI replacement, integrity checks, Study/Series/Instance "
+                "persistence, authenticated PNG preview, DICOM download and audit."
+            ),
+            endpoints=[
+                "/api/v1/imaging/dicom",
+                "/api/v1/imaging/studies",
+                "/api/v1/imaging/instances/{id}/preview",
+            ],
         ),
         FeatureStatus(
             key="orthanc",
             name="Orthanc integration",
             status="partial",
-            detail="REST client implemented and mock-tested; not deployed or wired into the API.",
-            endpoints=[],
+            detail=(
+                "REST client, optional upload on DICOM ingest and status endpoint. Disabled by "
+                "default; enable with MEDATLAS_ORTHANC_ENABLED and a running Orthanc."
+            ),
+            endpoints=["/api/v1/imaging/orthanc/status"],
         ),
         FeatureStatus(
             key="monai",
@@ -147,8 +157,11 @@ def feature_statuses() -> list[FeatureStatus]:
         FeatureStatus(
             key="ohif",
             name="OHIF viewer",
-            status="not_implemented",
-            detail="Planned for Phase 5.",
+            status="interface_only",
+            detail=(
+                "Study summaries expose a configurable OHIF launch URL when MEDATLAS_OHIF_BASE_URL "
+                "is set. No OHIF container is bundled or verified in this environment."
+            ),
             endpoints=[],
         ),
         FeatureStatus(

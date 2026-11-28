@@ -174,6 +174,26 @@ legend, reads the measurement type from the legend (`unknown` when unclear), and
 extracts curves at each time column. Missing printed timestamps are only inferred
 from a consistent grid interval and are flagged `timestamp_inferred=true`.
 
+### Medical imaging
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| POST | `/imaging/dicom` | Upload one DICOM; anonymise, validate, store |
+| GET | `/imaging/studies` | Study list |
+| GET | `/imaging/studies/{id}` | Study + series + optional OHIF URL |
+| GET | `/imaging/series/{id}/instances` | Instance list |
+| GET | `/imaging/instances/{id}/preview` | PNG pixel preview |
+| GET | `/imaging/instances/{id}/file` | Anonymised DICOM download |
+| GET | `/imaging/orthanc/status` | Optional Orthanc health/configuration |
+| GET/POST | `/imaging/models` | Model registry metadata (no automatic weights) |
+| GET | `/imaging/models/{id}/runtime` | torch/MONAI/weights availability |
+| POST/GET | `/imaging/inference` | Inference task contract; rejects missing weights/runtime |
+
+DICOM ingestion removes patient/institution identifiers before storage and
+returns only a truncated patient hash. Image previews are rendered from real
+pixel data. No segmentation mask is produced without a registered weight file
+and model-specific adapter.
+
 ### Dashboard / system
 
 | Method | Path | Notes |

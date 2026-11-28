@@ -7,6 +7,7 @@ from app.api.v1.endpoints import (
     dashboard,
     documents,
     ecg,
+    imaging,
     patients,
     reviews,
     system,
@@ -26,3 +27,4 @@ api_router.include_router(dashboard.router)
 api_router.include_router(system.router)
 api_router.include_router(ecg.router)
 api_router.include_router(temperature.router)
+api_router.include_router(imaging.router)

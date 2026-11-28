@@ -15,6 +15,13 @@ import type {
   TaskSummary,
   TemperatureRecordDetail,
   TemperatureRecordSummary,
+  ImagingStudy,
+  ImagingStudyDetail,
+  ImagingInstance,
+  ImagingUploadResult,
+  OrthancStatus,
+  ImagingModel,
+  InferenceTask,
 } from "@/types";
 
 export const authApi = {
@@ -247,5 +254,74 @@ export const temperatureApi = {
     anchor.click();
     anchor.remove();
     URL.revokeObjectURL(url);
+  },
+};
+
+export const imagingApi = {
+  upload: async (file: File, patientId?: string) => {
+    const form = new FormData();
+    form.append("file", file);
+    if (patientId) form.append("patient_id", patientId);
+    const { data } = await apiClient.post<ImagingUploadResult>("/imaging/dicom", form, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+    return data;
+  },
+  studies: async () => {
+    const { data } = await apiClient.get<ImagingStudy[]>("/imaging/studies");
+    return data;
+  },
+  study: async (studyId: string) => {
+    const { data } = await apiClient.get<ImagingStudyDetail>(`/imaging/studies/${studyId}`);
+    return data;
+  },
+  instances: async (seriesId: string) => {
+    const { data } = await apiClient.get<ImagingInstance[]>(
+      `/imaging/series/${seriesId}/instances`,
+    );
+    return data;
+  },
+  previewPath: (instanceId: string) => `/imaging/instances/${instanceId}/preview`,
+  downloadDicom: async (instanceId: string) => {
+    const response = await apiClient.get(`/imaging/instances/${instanceId}/file`, {
+      responseType: "blob",
+    });
+    const url = URL.createObjectURL(response.data as Blob);
+    const anchor = window.document.createElement("a");
+    anchor.href = url;
+    anchor.download = `${instanceId}.dcm`;
+    window.document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  },
+  orthancStatus: async () => {
+    const { data } = await apiClient.get<OrthancStatus>("/imaging/orthanc/status");
+    return data;
+  },
+  models: async () => {
+    const { data } = await apiClient.get<ImagingModel[]>("/imaging/models");
+    return data;
+  },
+  registerModel: async (payload: Record<string, unknown>) => {
+    const { data } = await apiClient.post<ImagingModel>("/imaging/models", payload);
+    return data;
+  },
+  modelRuntime: async (modelId: string) => {
+    const { data } = await apiClient.get<Record<string, unknown>>(
+      `/imaging/models/${modelId}/runtime`,
+    );
+    return data;
+  },
+  inference: async (payload: { series_id: string; model_id: string; options?: Record<string, unknown> }) => {
+    const { data } = await apiClient.post<InferenceTask>("/imaging/inference", {
+      ...payload,
+      options: payload.options ?? {},
+    });
+    return data;
+  },
+  inferenceTasks: async () => {
+    const { data } = await apiClient.get<InferenceTask[]>("/imaging/inference");
+    return data;
   },
 };

@@ -1,61 +1,69 @@
 # Medical Imaging Module
 
-Path: `modules/medical_imaging/`
+Path: `modules/medical_imaging/` + backend imaging API.
 
-## Current status
+## Current status: Phase 5 MVP
 
 | Capability | Status |
 | --- | --- |
 | DICOM metadata parsing | implemented and tested |
-| DICOM PHI replacement | implemented and tested (not PS3.15-validated) |
-| Integrity checks (tags, pixel length) | implemented and tested |
-| Orthanc REST client | implemented, mock-tested, not deployed |
-| DICOM upload/Study API | not implemented |
-| OHIF Viewer | not implemented |
-| MONAI inference | not implemented, no weights |
-| Segmentation overlay | not implemented |
+| PHI replacement + anonymised storage | implemented and tested (helper, not a validated PS3.15 profile) |
+| Integrity checks (required tags, pixel length) | implemented and tested |
+| Study/Series/Instance persistence | implemented and tested |
+| Authenticated pixel preview | implemented and tested (PNG from real PixelData) |
+| Anonymised DICOM download | implemented and tested |
+| Orthanc REST client + optional upload/status | partial; mock-tested, server not deployed |
+| OHIF viewer | interface only (configurable launch URL, not bundled/verified) |
+| MONAI inference | not implemented (no weights, no model-specific adapter) |
+| Segmentation visualization | not implemented; API refuses fake masks |
 
-## DICOM handling
+## API
 
-`read_dicom(bytes)` returns safe metadata plus the dataset:
+- `POST /api/v1/imaging/dicom` uploads one DICOM, validates it, replaces PHI,
+  stores the anonymised object and upserts Study → Series → Instance.
+- `GET /api/v1/imaging/studies` and `/studies/{id}` list metadata and series.
+- `GET /api/v1/imaging/series/{id}/instances` lists instances.
+- `GET /api/v1/imaging/instances/{id}/preview` renders real pixels to PNG.
+- `GET /api/v1/imaging/instances/{id}/file` returns the anonymised DICOM.
+- `GET /api/v1/imaging/orthanc/status` reports optional Orthanc state.
+- `GET/POST /api/v1/imaging/models` registers metadata only.
+- `POST /api/v1/imaging/inference` is intentionally blocked until a model weight
+  path, torch/MONAI runtime and model-specific adapter are available.
 
-- Study/Series/SOP Instance UIDs, modality, study date,
-- rows/columns, photometric interpretation, bits allocated, transfer syntax,
-- SHA-256-derived patient identifier (first 16 hex chars),
-- integrity flags (required tags, file meta, pixel data length).
+## Data model
 
-`anonymize_dataset()` replaces patient/institution/physician identifiers and
-clears the birth date. UIDs are retained to preserve study association. **This is
-not a validated DICOM de-identification profile**; do not rely on it for release
-of identifiable data without a formal review.
+`ImagingStudy` (study UID, date, modality, patient hash), `ImagingSeries`
+(series UID, number, body part), `ImagingInstance` (SOP UID, dimensions,
+photometric interpretation, transfer syntax, storage key, SHA-256, anonymised
+flag), and `ImagingInferenceTask` (queued/blocked status and error).
 
-## Orthanc client
+## Anonymisation scope
 
-Methods: `health`, `upload_instance`, `list_studies`, `study`, `list_series`,
-`series`, `list_instances`, `instance_file`.
+The helper replaces patient name/ID/birth date, institution, physician,
+station/device and accession identifiers. Study/Series/SOP UIDs are retained to
+preserve clinical association. This is **not** a validated PS3.15 Basic
+Application Level Confidentiality Profile; review before releasing data.
 
-HTTP failures raise `OrthancUnavailableError` (unreachable) or `OrthancError`
-(non-2xx). An outage never becomes an empty study list. Configure the base URL,
-basic auth and timeout via `OrthancConfig`.
+## Orthanc
 
-## MONAI contract
+Set `MEDATLAS_ORTHANC_ENABLED=true`, `MEDATLAS_ORTHANC_URL`,
+`MEDATLAS_ORTHANC_USERNAME`, `MEDATLAS_ORTHANC_PASSWORD`. On ingest, the
+anonymised instance is uploaded; an outage produces a warning while the local
+copy is retained.
 
-`ModelSpec` records name, task, version, framework, weights, license and source.
-`run_segmentation()`:
+## OHIF
 
-- fails if torch/MONAI are missing,
-- fails if no weight path is configured,
-- fails if the weight file does not exist,
-- currently raises `ModuleNotImplementedError` for the generic sliding-window
-  adapter (model-specific adapters pending).
+Set `MEDATLAS_OHIF_BASE_URL`; study detail then exposes
+`.../viewer?StudyInstanceUIDs=<uid>`. A verified OHIF deployment is not bundled.
 
-No model is downloaded automatically. `scripts/download_models.py` requires an
-explicit model name and license acceptance.
+## MONAI / inference policy
 
-## Planned integration
+No weights are downloaded automatically. The registry stores model metadata and
+an optional weight path. Inference is rejected with an explicit message if
+weights/runtime/adapter are missing; no empty masks or random overlays are
+returned.
 
-1. DICOM upload endpoint + MinIO storage + Study/Series/Instance persistence.
-2. Orthanc service behind a feature flag; bridge study metadata.
-3. OHIF Viewer route linked to patient/encounter.
-4. torch-worker with model registry, explicit weights and inference jobs.
-5. Segmentation overlays and review; metrics only with validated models.
+## Tests
+
+- `tests/unit/test_imaging_and_quality.py`
+- `backend/tests/test_imaging_api.py`

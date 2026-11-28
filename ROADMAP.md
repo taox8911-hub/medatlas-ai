@@ -55,11 +55,13 @@ Every phase ends with tests and a `PROJECT_STATUS.md` update.
 
 ## v0.6 — Medical imaging
 
-- DICOM upload and Study/Series/Instance persistence with access control.
-- Orthanc deployment and API integration.
-- OHIF Viewer entry point.
-- MONAI model registry, explicit weight management and torch-worker inference.
-- Segmentation overlay and review, only after real weights are validated.
+- [x] DICOM upload and Study/Series/Instance persistence with access control
+- [x] Anonymised storage, integrity checks and authenticated preview/download
+- [x] Optional Orthanc upload/status integration and configurable OHIF launch URL
+- [x] Model registry metadata and runtime/weight inspection
+- [ ] Verified Orthanc/OHIF deployment
+- [ ] MONAI model-specific adapter, explicit weight management and torch-worker inference
+- [ ] Segmentation overlay and review, only after real weights are validated
 
 ## v1.0 — Release readiness
 

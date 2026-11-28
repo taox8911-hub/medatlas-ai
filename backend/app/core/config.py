@@ -74,6 +74,13 @@ class Settings(BaseSettings):
     models_dir: str = "./models"
     gpu_enabled: bool = True
 
+    # --- medical imaging -------------------------------------------------
+    orthanc_enabled: bool = False
+    orthanc_url: str = "http://localhost:8042"
+    orthanc_username: str = ""
+    orthanc_password: str = ""
+    ohif_base_url: str = ""
+
     # --- bootstrap -------------------------------------------------------
     bootstrap_admin_username: str = "admin"
     bootstrap_admin_password: str = ""

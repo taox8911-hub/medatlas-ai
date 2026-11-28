@@ -21,7 +21,7 @@ MedAtlas AI 是一个模块化、可独立部署、支持 NVIDIA GPU 加速的�
 - JSON / CSV 导出，包含引擎版本、坐标、置信度和修订历史；
 - GPU / CPU 能力检测：检测到 GPU 不等于 GPU 推理，实际设备如实报告。
 
-**交付状态（2026-11-28）**：Phase 0、Phase 1、Phase 2 OCR 最小闭环、Phase 3 ECG 数字化与 Phase 4 体温单识别 MVP 已完成并通过测试；Phase 5 医学影像尚未实现。详见 [PROJECT_STATUS.md](PROJECT_STATUS.md)。
+**交付状态（2026-11-28）**：Phase 0–4 已完成并通过测试；Phase 5 医学影像 MVP（DICOM 入库、Study/Series/Instance、预览、可选 Orthanc/OHIF、模型注册表）已接入，MONAI 真实推理仍受模型权重与适配器限制。详见 [PROJECT_STATUS.md](PROJECT_STATUS.md)。
 
 ---
 
@@ -43,9 +43,9 @@ MedAtlas AI 是一个模块化、可独立部署、支持 NVIDIA GPU 加速的�
 | Docker CPU/GPU 编排 | ✅ 已实现并通过本地验证 | 镜像构建成功，Compose 全栈启动；GPU OCR 在 GTX 1060 上验证 |
 | ECG 数字化 | ✅ 已实现并通过测试 | 12 导联合成图端到端：网格标定、OCR 导联识别、波形提取、R 波/心率、工作站与 JSON/CSV/NPZ 导出；真实手机照片未验证 |
 | 体温单识别 | ✅ 已实现并通过测试 | 支持结构化图表与目标医院版式（7 天 × 6 时段、三纵轴、底部符号图例、血压行）；曲线/时间/血压已抽取，测量类型可人工确认；真实扫描泛化仍有限 |
-| DICOM 解析与脱敏 | ✅ 模块已实现并通过测试 | 未接入影像 API / Viewer |
-| Orthanc 集成 | ⚠️ 部分实现 | REST 客户端已实现并 Mock 测试，未部署 |
-| MONAI 影像推理 / OHIF | ❌ 尚未实现 | 无模型权重、无推理代码、无 Viewer |
+| DICOM 解析与脱敏 | ✅ 已实现并通过测试 | 匿名化入库、Study/Series/Instance API、像素预览、DICOM 下载 |
+| Orthanc 集成 | ⚠️ 部分实现 | 可选上传/状态客户端；未部署 Orthanc 服务器验证 |
+| MONAI 影像推理 / OHIF | 🟡 部分/契约 | 模型注册表与推理任务契约；无权重、无通用适配器；OHIF 仅可配置链接 |
 
 状态定义：✅ 已实现并通过测试；⚠️ 部分实现或未在目标环境验证；🟡 仅有接口/契约或算法原语；❌ 尚未实现。
 
