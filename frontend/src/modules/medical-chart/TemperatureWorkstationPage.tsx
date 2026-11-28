@@ -31,7 +31,7 @@ import { useSearchParams } from "react-router-dom";
 
 import { getErrorMessage } from "@/api/client";
 import { documentApi, temperatureApi } from "@/api/endpoints";
-import { ErrorBlock, LoadingBlock } from "@/components/Feedback";
+import { LoadingBlock } from "@/components/Feedback";
 import { PageHeader } from "@/components/PageHeader";
 import { StatusTag } from "@/components/StatusTag";
 import { useBlobUrl } from "@/hooks/useBlobUrl";
@@ -435,7 +435,26 @@ export function TemperatureWorkstationPage() {
       </div>
 
       {recordQuery.isLoading ? <LoadingBlock /> : null}
-      {recordQuery.isError ? <ErrorBlock message={getErrorMessage(recordQuery.error)} /> : null}
+      {recordQuery.isError && recordId ? (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="无法加载该体温单记录"
+          description={`${getErrorMessage(recordQuery.error)} 该记录可能已被删除，或链接中的记录编号不属于当前文档。`}
+          action={
+            <Button
+              size="small"
+              onClick={() => {
+                setUrlRecord(null);
+                setRecordId(null);
+              }}
+            >
+              清除失效记录
+            </Button>
+          }
+        />
+      ) : null}
       {record?.status === "failed" ? (
         <Alert
           type="error"
