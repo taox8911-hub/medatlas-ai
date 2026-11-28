@@ -36,6 +36,8 @@ class RapidOCREngine(OCREngine):
 
     def __init__(self, device: str = "auto") -> None:
         self._engine: Any | None = None
+        self._requested_device = device
+        self.session_providers: dict[str, list[str]] = {}
         providers = _onnxruntime_providers()
         cuda_available = "CUDAExecutionProvider" in providers
         if device == "cuda" and not cuda_available:
@@ -51,6 +53,31 @@ class RapidOCREngine(OCREngine):
             self.version = importlib.metadata.version("rapidocr-onnxruntime")
         except importlib.metadata.PackageNotFoundError:  # pragma: no cover
             self.version = None
+
+    def _refresh_actual_device(self) -> None:
+        """Read the providers ONNX Runtime actually selected for each model."""
+        if self._engine is None:
+            return
+        sessions = {
+            "detection": getattr(getattr(self._engine, "text_det", None), "infer", None),
+            "classification": getattr(getattr(self._engine, "text_cls", None), "infer", None),
+            "recognition": getattr(getattr(self._engine, "text_rec", None), "infer", None),
+        }
+        actual: dict[str, list[str]] = {}
+        for key, infer in sessions.items():
+            session = getattr(infer, "session", None)
+            if session is not None:
+                actual[key] = list(session.get_providers())
+        self.session_providers = actual
+        detection = actual.get("detection") or actual.get("recognition") or []
+        actual_device = "cuda" if detection and detection[0] == "CUDAExecutionProvider" else "cpu"
+        self.device = actual_device
+        if self._requested_device == "cuda" and actual_device != "cuda":
+            raise EngineUnavailableError(
+                "CUDA was requested but ONNX Runtime fell back to CPU "
+                f"(session providers: {actual}). Refusing to report GPU inference. "
+                "Check CUDA/cuDNN compatibility for this GPU."
+            )
 
     def _load(self):  # type: ignore[no-untyped-def]
         if self._engine is None:
@@ -70,9 +97,11 @@ class RapidOCREngine(OCREngine):
                     }
                 )
             try:
-                self._engine = RapidOCR(**kwargs)
+                engine = RapidOCR(**kwargs)
             except Exception as exc:
                 raise EngineUnavailableError(f"RapidOCR failed to initialise: {exc}") from exc
+            self._engine = engine
+            self._refresh_actual_device()
         return self._engine
 
     def detect(self, image: bytes) -> list[list[float]]:
@@ -129,18 +158,23 @@ class RapidOCREngine(OCREngine):
 
     def health_check(self) -> EngineHealth:
         providers = _onnxruntime_providers()
-        details = {
+        details: dict[str, Any] = {
             "onnxruntime_providers": providers,
+            "requested_device": self._requested_device,
             "device": self.device,
+            "session_providers": self.session_providers,
             "models": "PP-OCRv4 (bundled ONNX, downloaded with the Python package)",
         }
         try:
             self._load()
             available = True
             details["loaded"] = True
+            details["device"] = self.device
+            details["session_providers"] = self.session_providers
         except EngineUnavailableError as exc:
             available = False
             details["error"] = str(exc)
+            details["device"] = self.device
         return EngineHealth(
             available=available,
             engine=self.name,

@@ -1,7 +1,7 @@
 # Project Status
 
 **Version:** 0.1.0
-**Updated:** 2026-11-27
+**Updated:** 2026-11-28
 **Milestone:** Phase 0 + Phase 1 + Phase 2 OCR closed loop; Phase 3鈥? contracts only
 
 This file is the authoritative status list. A feature is only marked
@@ -34,10 +34,10 @@ verify its business output. "Interface exists" is never reported as complete.
 | File storage abstraction | `implemented_tested` | Local backend tested; MinIO implementation present, not integration-tested |
 | Database schema & migrations | `implemented_tested` | SQLAlchemy models + Alembic initial migration executed on SQLite |
 | Audit log | `implemented_tested` | Login, upload, task, revision, decision, export |
-| Task dispatch abstraction | `implemented_tested` | Local thread dispatcher tested; Celery dispatcher implemented, Redis not available locally |
+| Task dispatch abstraction | `implemented_tested` | Local thread dispatcher tested; Celery/Redis exercised end-to-end with the Docker GPU OCR worker |
 | Dashboard statistics | `implemented_tested` | Real SQL aggregates + live GPU/service probes |
-| GPU / provider detection | `implemented_tested` | `nvidia-smi` + onnxruntime + torch probes; no capability inflation |
-| Docker CPU/GPU stack | `implemented_untested` | Files provided; Docker daemon was not running, images not built here; compose config validated |
+| GPU / provider detection | `implemented_tested` | Host probes plus Celery worker health task; reports actual ONNX Runtime session providers, no capability inflation |
+| Docker CPU/GPU stack | `implemented_tested` | Built and started locally 2026-11-28; PostgreSQL/Redis/MinIO/Celery integration exercised; GPU OCR verified |
 | CI workflows | `implemented_untested` | Workflow files provided; not executed (repository not pushed) |
 
 ## OCR and document intelligence
@@ -45,6 +45,7 @@ verify its business output. "Interface exists" is never reported as complete.
 | Capability | Status | Evidence / limitation |
 | --- | --- | --- |
 | Image OCR (PNG/JPEG/TIFF/BMP) | `implemented_tested` | `test_image_ocr_runs_real_model` runs PP-OCRv4 ONNX on a synthetic image (`@pytest.mark.ocr`) |
+| GPU OCR | `implemented_tested` | Docker GPU worker: ONNX Runtime session providers `CUDAExecutionProvider`; image OCR 8/8 lines, mean confidence 0.955; audit `device=cuda` |
 | PDF text-layer extraction | `implemented_tested` | PDFium char boxes 鈫?lines 鈫?bbox; digital pages skip OCR |
 | Multi-page PDF / multi-frame TIFF | `implemented_tested` | `test_pdf_pages_and_text_layer`, `test_multipage_tiff_is_preserved` |
 | Page preview images | `implemented_tested` | Rendered to PNG, served with authentication |
@@ -111,18 +112,21 @@ verify its business output. "Interface exists" is never reported as complete.
 | --- | --- |
 | OS | Windows (win32), Python 3.10.11 |
 | CPU | local workstation (see `scripts/check_environment.py`) |
-| GPU | NVIDIA GeForce GTX 1060 6GB |
+| GPU | NVIDIA GeForce GTX 1060 6GB (compute capability 6.1) |
 | NVIDIA driver | 581.57 |
 | Driver-reported CUDA | 13.0 |
-| onnxruntime | 1.23.2, providers: `AzureExecutionProvider`, `CPUExecutionProvider` |
-| OCR inference device | **CPU** (onnxruntime-gpu not installed in this environment) |
+| Local Python onnxruntime | 1.23.2 CPU (`AzureExecutionProvider`, `CPUExecutionProvider`) |
+| Docker GPU worker | onnxruntime-gpu 1.23.2, providers: `TensorrtExecutionProvider`, `CUDAExecutionProvider`, `CPUExecutionProvider` |
+| OCR inference device | **cuda** in the Docker GPU worker; CPU in the local development venv |
+| GPU OCR verification | 2026-11-28, synthetic 2200x1500 image, 8 text lines, mean confidence 0.955 |
 | PyTorch | Not installed (expected only in optional torch-worker) |
-| Docker | CLI 29.1.2 / Compose 2.40.3, daemon **not running** during build |
+| Docker | Docker Desktop 29.1.2 / Compose 2.40.3, running; CPU/GPU stack built and started |
 
-> A detected GPU does not mean GPU inference. GPU OCR requires
-> `onnxruntime-gpu` and a matching CUDA runtime in the OCR worker image.
+> A detected GPU does not mean GPU inference. The Docker worker verifies
+> `CUDAExecutionProvider` in the actual ONNX Runtime sessions, and refuses to
+> report GPU if the session falls back to CPU.
 
-## Test results (2026-11-27)
+## Test results (2026-11-28)
 
 ```text
 python -m pytest -q
@@ -137,24 +141,31 @@ ruff check        -> passed
 ruff format --check -> passed
 mypy backend/app  -> passed (54 files)
 docker compose config -> valid (CPU and GPU override combinations)
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build -> started
 scripts/smoke_test.py -> all checks passed against a live API
+
+Docker GPU OCR (Celery worker, MinIO, PostgreSQL):
+  session providers -> CUDAExecutionProvider
+  image OCR         -> succeeded, 8/8 lines, mean confidence 0.955
+  audit device      -> cuda
 ```
 
-Browser verification (manual, in-app Chromium): login as admin 鈫?dashboard 鈫?upload synthetic PDF with auto-OCR 鈫?workspace with page image and bbox overlay 鈫?candidate fields 鈫?select block 鈫?append revision 鈫?approve review. No console
-errors. No screenshots are published; no synthetic results were used.
+Browser verification (manual, in-app Chromium): login as admin → dashboard →
+upload synthetic PDF/image with auto-OCR → workspace with page image and bbox
+overlay → candidate fields → select block → append revision → approve review.
+The Docker-hosted frontend was also verified showing "OCR 实际设备：cuda". No
+console errors; no synthetic results were used as production output.
 
-Docker image builds, real PostgreSQL/Redis/MinIO integration and browser
-automation (Playwright) were **not** executed in this environment and are not
-claimed as verified.
+Automated browser E2E (Playwright) is still not implemented.
 
 ## Known limitations
 
-1. No GPU inference was executed; the local OCR path is CPU.
+1. The local development venv still uses CPU onnxruntime; GPU OCR is verified in the Docker GPU worker.
 2. Local development uses SQLite and a thread dispatcher; production compose uses PostgreSQL/Redis/Celery.
 3. Table extraction is heuristic and conservative; it can produce partial grids and must not be treated as complete table understanding.
 4. Medical field extraction is regex-based and not a clinical NLP model.
 5. PDF pages with non-zero rotation skip the text layer and fall back to OCR.
-6. MinIO backend, Celery workers and Docker images are implemented but not integration-tested here.
+6. GPU OCR was verified on GTX 1060 with CUDA 12.4/cuDNN 9; other GPU/driver combinations still need validation.
 7. DICOM de-identification is a helper, not a validated PS3.15 profile.
 8. No ECG/temperature/imaging image pipeline, no model weights.
 9. No full i18n coverage and no browser-driven E2E test yet.
@@ -164,8 +175,7 @@ claimed as verified.
 
 ## Next milestone
 
-1. Run Docker CPU stack end-to-end with PostgreSQL/Redis/MinIO/Celery and fix integration defects.
-2. Add Playwright tests for login 鈫?upload 鈫?OCR 鈫?review 鈫?export.
-3. Improve table extraction (border detection, merged cells, multi-page tables) with a public dataset.
-4. Implement ECG image pipeline incrementally: quality/perspective 鈫?grid calibration 鈫?lead segmentation 鈫?trace extraction, with licensed test data.
-5. Add DICOM upload/Study API and Orthanc integration behind a feature flag; integrate OHIF.
+1. Add Playwright tests for login → upload → OCR → review → export against the Docker stack.
+2. Improve table extraction (border detection, merged cells, multi-page tables) with a public dataset.
+3. Implement ECG image pipeline incrementally: quality/perspective → grid calibration → lead segmentation → trace extraction, with licensed test data.
+4. Add DICOM upload/Study API and Orthanc integration behind a feature flag; integrate OHIF.

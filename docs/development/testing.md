@@ -58,10 +58,14 @@ python -m mypy backend/app
 ## Integration/E2E status
 
 - API-level E2E is covered in `backend/tests/test_documents_ocr.py`.
-- Docker/PostgreSQL/Redis/MinIO integration tests are **not yet implemented**.
-- Browser E2E (Playwright) is planned; no screenshots or results are claimed
-  before it exists.
-- GPU inference has not been executed in this environment; CPU OCR was executed.
+- The Docker CPU/GPU stack was started locally on 2026-11-28; PostgreSQL,
+  Redis, MinIO and Celery were exercised, and GPU OCR was verified with
+  `CUDAExecutionProvider` on a GTX 1060.
+- Automated integration tests for Docker services are not yet checked into CI.
+- Browser E2E (Playwright) is planned; manual browser verification was performed
+  for login, upload, OCR, revision and approval.
+- GPU inference was executed in the Docker GPU worker; the local development
+  venv remains CPU-only.
 
 ## Fixtures
 

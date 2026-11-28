@@ -119,6 +119,7 @@ def _engine_health_cached(engine_name: str) -> dict[str, Any]:
             "version": health.version,
             "device": health.device,
             "details": health.details,
+            "source": "api",
         }
     except Exception as exc:
         return {
@@ -127,19 +128,83 @@ def _engine_health_cached(engine_name: str) -> dict[str, Any]:
             "version": None,
             "device": "none",
             "details": {"error": str(exc)},
+            "source": "api",
         }
 
 
-def ocr_engine_status() -> dict[str, Any]:
-    return _engine_health_cached(settings.ocr_engine)
+_OCR_STATUS_CACHE: dict[str, Any] = {"checked_at": 0.0, "value": None}
+_OCR_STATUS_TTL_S = 30.0
+
+
+def _worker_ocr_status() -> dict[str, Any]:
+    from app.workers.celery_app import celery_app
+
+    result = celery_app.send_task("medatlas.ocr.health", queue="ocr")
+    payload = result.get(timeout=10.0)
+    if not isinstance(payload, dict):
+        raise ValueError(f"Unexpected worker health payload: {payload!r}")
+    return payload
+
+
+def ocr_engine_status(force: bool = False) -> dict[str, Any]:
+    """Return the OCR engine status.
+
+    In Celery deployments the engine lives in the worker, so the API asks the
+    worker over the task queue instead of probing its own CPU-only environment.
+    The result is cached briefly because loading ONNX models is not free.
+    """
+    now = time.time()
+    cached = _OCR_STATUS_CACHE.get("value")
+    if (
+        not force
+        and cached is not None
+        and now - float(_OCR_STATUS_CACHE.get("checked_at", 0.0)) < _OCR_STATUS_TTL_S
+    ):
+        return cached
+
+    if settings.task_dispatcher == "celery":
+        try:
+            value = _worker_ocr_status()
+        except Exception as exc:
+            value = {
+                "available": False,
+                "engine": settings.ocr_engine,
+                "version": None,
+                "device": "unknown",
+                "details": {
+                    "error": (
+                        "OCR worker health check failed. The worker may be starting, busy, "
+                        f"or unreachable: {exc}"
+                    )
+                },
+                "source": "worker",
+            }
+    else:
+        value = _engine_health_cached(settings.ocr_engine)
+
+    _OCR_STATUS_CACHE["checked_at"] = now
+    _OCR_STATUS_CACHE["value"] = value
+    return value
 
 
 def gpu_status() -> dict[str, Any]:
     smi = nvidia_smi_info()
     ort = onnxruntime_info()
     torch = torch_info()
-    cuda_provider = "CUDAExecutionProvider" in ort.get("available_providers", [])
     ocr = ocr_engine_status()
+    ocr_source = ocr.get("source")
+    worker_gpu = ocr.get("gpu") if isinstance(ocr.get("gpu"), dict) else None
+    if not smi.get("available") and worker_gpu and worker_gpu.get("available"):
+        smi = worker_gpu
+    worker_providers = (ocr.get("details") or {}).get("onnxruntime_providers")
+    if ocr_source == "worker" and worker_providers:
+        ort = {
+            "installed": True,
+            "version": ocr.get("onnxruntime_version"),
+            "available_providers": worker_providers,
+            "source": "worker",
+        }
+    cuda_provider = "CUDAExecutionProvider" in ort.get("available_providers", [])
     actual_ocr_device = ocr.get("device", "none")
     return {
         "gpus": smi.get("gpus", []),
@@ -153,6 +218,7 @@ def gpu_status() -> dict[str, Any]:
         "ocr_engine": ocr.get("engine"),
         "ocr_engine_available": ocr.get("available"),
         "ocr_engine_device": actual_ocr_device,
+        "ocr_engine_source": ocr_source,
         "actual_inference_devices": {
             "ocr": actual_ocr_device,
             "medical_imaging": "cuda" if torch.get("cuda_available") else "unavailable",

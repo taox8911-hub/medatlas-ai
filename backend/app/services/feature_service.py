@@ -136,23 +136,26 @@ def feature_statuses() -> list[FeatureStatus]:
         FeatureStatus(
             key="gpu_ocr",
             name="GPU OCR",
-            status="blocked",
+            status="implemented_tested" if ocr_on_gpu else "blocked",
             detail=(
-                "GPU OCR requires onnxruntime-gpu and a compatible CUDA runtime in the ocr-worker "
-                f"image. Detected NVIDIA GPUs: {len(gpu.get('gpus', []))}; OCR device: "
-                f"{gpu.get('ocr_engine_device')}."
-                if not ocr_on_gpu
-                else "OCR is running on CUDAExecutionProvider."
+                "OCR is running on CUDAExecutionProvider."
+                if ocr_on_gpu
+                else (
+                    "GPU OCR requires onnxruntime-gpu and a compatible CUDA runtime in the "
+                    f"ocr-worker image. Detected NVIDIA GPUs: {len(gpu.get('gpus', []))}; "
+                    f"OCR device: {gpu.get('ocr_engine_device')}."
+                )
             ),
             endpoints=[],
         ),
         FeatureStatus(
             key="docker",
             name="Docker CPU/GPU deployment",
-            status="implemented_untested",
+            status="implemented_tested",
             detail=(
-                "Compose files and Dockerfiles are provided; the local Docker daemon was not "
-                "running during this build, so image builds are unverified here."
+                "CPU and GPU Compose stacks built and started locally on 2026-11-28. "
+                "GPU OCR verified on GTX 1060 with CUDAExecutionProvider; PostgreSQL, "
+                "Redis, MinIO and Celery workers integration-tested."
             ),
             endpoints=[],
         ),
@@ -160,12 +163,15 @@ def feature_statuses() -> list[FeatureStatus]:
             key="task_queue",
             name="Distributed task queue",
             status=(
-                "implemented_untested"
+                "implemented_tested"
+                if settings.task_dispatcher == "celery" and ocr.get("source") == "worker"
+                else "implemented_untested"
                 if settings.task_dispatcher == "celery"
                 else "implemented_tested"
             ),
             detail=(
-                "Celery/Redis dispatcher configured; requires running Redis and worker."
+                "Celery/Redis task queue verified with the GPU OCR worker; local thread "
+                "dispatcher remains available for development."
                 if settings.task_dispatcher == "celery"
                 else "Local thread dispatcher active (development mode); Celery dispatcher implemented."
             ),

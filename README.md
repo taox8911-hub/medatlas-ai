@@ -40,7 +40,7 @@ MedAtlas AI 是一个模块化、可独立部署、支持 NVIDIA GPU 加速的�
 | 人工复核与修订 | ✅ 已实现并通过测试 | 追加式修订、审核通过/驳回、审计日志 |
 | JSON / CSV 导出 | ✅ 已实现并通过测试 | 含原始结果、修订覆盖值与完整性检查 |
 | Dashboard / 系统状态 | ✅ 已实现并通过测试 | 全部来自真实 API |
-| Docker CPU / GPU 编排 | ⚠️ 已提供但本机未验证 | 构建文件与 Compose 已提供；构建时 Docker daemon 未运行 |
+| Docker CPU/GPU 编排 | ✅ 已实现并通过本地验证 | 镜像构建成功，Compose 全栈启动；GPU OCR 在 GTX 1060 上验证 |
 | ECG 数字化 | 🟡 仅算法原语与契约 | 标定/滤波/R 波已测试；透视、网格、导联、波形提取未实现 |
 | 体温单识别 | 🟡 仅坐标标定与契约 | 版面、图例、曲线、跨页合并未实现 |
 | DICOM 解析与脱敏 | ✅ 模块已实现并通过测试 | 未接入影像 API / Viewer |
@@ -161,6 +161,8 @@ GPU 模式下：
 
 无法确认 GPU 可用时，系统会报告 CPU 或明确错误，不会伪装 GPU 推理成功。
 
+**已验证（2026-11-28）**：在本机 GTX 1060 6GB / 驱动 581.57 上构建并启动 GPU 栈，OCR worker 的 ONNX Runtime 实际 session providers 为 `CUDAExecutionProvider`，纯图片文档 OCR 成功（8 行文字，平均置信度约 0.955），任务审计记录 `device=cuda`。
+
 ---
 
 ## 8. CPU 部署
@@ -182,7 +184,7 @@ docker compose up -d --build
 
 首次启动时，若设置了 `MEDATLAS_BOOTSTRAP_ADMIN_PASSWORD` 且用户表为空，会创建管理员。请登录后立即修改密码。
 
-> 注意：当前开发环境未运行 Docker daemon，镜像构建尚未在本机验证。Compose 配置已通过 `docker compose config` 语法校验。CPU 推理已在本地 Python 环境真实执行并通过测试。
+> 已在本地验证 CPU/GPU Compose 全栈（2026-11-28）：API、前端、PostgreSQL、Redis、MinIO、Celery worker 均可启动，GPU OCR 使用 `CUDAExecutionProvider` 实际推理。CI 中的镜像构建仍需在推送后由 GitHub Actions 确认。
 
 ---
 

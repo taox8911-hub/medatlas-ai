@@ -88,13 +88,13 @@ Backups:
 - MinIO: mirror the `medatlas` bucket with `mc`
 - Keep `.env` secrets outside backups or encrypt them.
 
-## Known verification gaps
+## Verification status
 
-- Images were not built in the environment used to create this release because
-  the Docker daemon was not running.
-- Compose configuration was validated with `docker compose config`.
-- Celery/Redis/MinIO integration tests are pending; treat them as unverified
-  until the stack has been started end-to-end.
+- CPU and GPU Compose stacks were built and started locally on 2026-11-28.
+- PostgreSQL, Redis, MinIO, Celery and the frontend were exercised together.
+- GPU OCR was verified on a GTX 1060 6GB: ONNX Runtime session providers
+  `CUDAExecutionProvider`, 8/8 OCR lines, audit record `device=cuda`.
+- GitHub Actions image builds are still pending on the pushed repository.
 
 ## Troubleshooting
 

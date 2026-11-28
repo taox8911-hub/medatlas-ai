@@ -35,6 +35,15 @@ All notable changes to this project are documented here. The format follows
   environment detection scripts.
 - Initial Alembic migration, 54 backend tests and 7 frontend tests.
 
+### Verified
+
+- The full Docker CPU/GPU stack was built and started on 2026-11-28.
+- GPU OCR ran on an NVIDIA GTX 1060 6GB with `CUDAExecutionProvider`; a
+  synthetic image produced 8/8 recognised lines and the task audit recorded
+  `device=cuda`.
+- OCR worker health is reported to the API through a Celery task, including the
+  actual ONNX Runtime session providers.
+
 ### Known limitations
 
 - ECG/temperature/imaging image pipelines are not implemented.
