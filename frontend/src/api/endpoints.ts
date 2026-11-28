@@ -13,6 +13,8 @@ import type {
   SystemInfo,
   TaskDetail,
   TaskSummary,
+  TemperatureRecordDetail,
+  TemperatureRecordSummary,
 } from "@/types";
 
 export const authApi = {
@@ -173,6 +175,73 @@ export const ecgApi = {
     const anchor = window.document.createElement("a");
     anchor.href = url;
     anchor.download = `ecg-${recordId.slice(0, 8)}.${format}`;
+    window.document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  },
+};
+
+export const temperatureApi = {
+  start: async (
+    documentId: string,
+    payload: {
+      page_number: number;
+      temperature_min_c?: number;
+      temperature_max_c?: number;
+      pulse_min_bpm?: number;
+      pulse_max_bpm?: number;
+      respiration_min?: number;
+      respiration_max?: number;
+      pain_min?: number;
+      pain_max?: number;
+    },
+  ) => {
+    const { data } = await apiClient.post<TemperatureRecordSummary>(
+      `/documents/${documentId}/temperature`,
+      payload,
+    );
+    return data;
+  },
+  get: async (recordId: string) => {
+    const { data } = await apiClient.get<TemperatureRecordDetail>(
+      `/temperature/${recordId}`,
+    );
+    return data;
+  },
+  listForDocument: async (documentId: string) => {
+    const { data } = await apiClient.get<TemperatureRecordSummary[]>(
+      `/documents/${documentId}/temperature`,
+    );
+    return data;
+  },
+  addCorrection: async (
+    recordId: string,
+    payload: {
+      series: string;
+      point_index: number;
+      revised_value: number;
+      reason?: string | null;
+    },
+  ) => {
+    const { data } = await apiClient.post(`/temperature/${recordId}/corrections`, payload);
+    return data;
+  },
+  merge: async (recordIds: string[]) => {
+    const { data } = await apiClient.post<TemperatureRecordDetail>("/temperature/merge", {
+      record_ids: recordIds,
+    });
+    return data;
+  },
+  download: async (recordId: string, format: "json" | "csv") => {
+    const response = await apiClient.get(`/temperature/${recordId}/export`, {
+      params: { format },
+      responseType: "blob",
+    });
+    const url = URL.createObjectURL(response.data as Blob);
+    const anchor = window.document.createElement("a");
+    anchor.href = url;
+    anchor.download = `temperature-${recordId.slice(0, 8)}.${format}`;
     window.document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();

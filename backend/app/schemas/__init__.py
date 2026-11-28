@@ -285,6 +285,67 @@ class ECGRecordDetail(ECGRecordOut):
 
 
 # --------------------------------------------------------------------------
+# temperature / vital-sign charts
+# --------------------------------------------------------------------------
+class TemperatureProcessRequest(BaseModel):
+    page_number: int = Field(default=1, ge=1)
+    temperature_min_c: float = Field(default=35.0, ge=25, le=45)
+    temperature_max_c: float = Field(default=42.0, ge=30, le=50)
+    pulse_min_bpm: float = Field(default=40.0, ge=0, le=250)
+    pulse_max_bpm: float = Field(default=140.0, ge=20, le=300)
+    respiration_min: float = Field(default=10.0, ge=0, le=100)
+    respiration_max: float = Field(default=40.0, ge=1, le=100)
+    pain_min: float = Field(default=0.0, ge=0, le=10)
+    pain_max: float = Field(default=10.0, ge=1, le=10)
+
+
+class TemperatureCorrectionCreate(BaseModel):
+    series: Literal["temperature", "pulse", "respiration", "pain"]
+    point_index: int = Field(ge=0)
+    revised_value: float
+    reason: str | None = Field(default=None, max_length=2000)
+
+
+class TemperatureCorrectionOut(ORMModel):
+    id: str
+    record_id: str
+    series: str
+    point_index: int
+    timestamp: str | None
+    original_value: float
+    revised_value: float
+    reason: str | None
+    corrected_by: str | None
+    created_at: datetime
+
+
+class TemperatureRecordOut(ORMModel):
+    id: str
+    document_id: str
+    page_number: int
+    status: str
+    options: dict[str, Any]
+    measurement_type: str | None
+    series_count: int
+    engine: str
+    algorithm_version: str | None
+    error_message: str | None
+    started_at: datetime | None
+    finished_at: datetime | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class TemperatureRecordDetail(TemperatureRecordOut):
+    report: dict[str, Any] | None = None
+    corrections: list[TemperatureCorrectionOut] = []
+
+
+class TemperatureMergeRequest(BaseModel):
+    record_ids: list[str] = Field(min_length=2, max_length=20)
+
+
+# --------------------------------------------------------------------------
 # dashboard / system
 # --------------------------------------------------------------------------
 class DashboardStats(BaseModel):
@@ -294,6 +355,8 @@ class DashboardStats(BaseModel):
     ocr_tasks_by_status: dict[str, int]
     ecg_records_total: int = 0
     ecg_records_by_status: dict[str, int] = {}
+    temperature_records_total: int = 0
+    temperature_records_by_status: dict[str, int] = {}
     review_pending: int
     review_approved: int
     review_rejected: int

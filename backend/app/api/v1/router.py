@@ -11,6 +11,7 @@ from app.api.v1.endpoints import (
     reviews,
     system,
     tasks,
+    temperature,
     users,
 )
 
@@ -24,3 +25,4 @@ api_router.include_router(reviews.router)
 api_router.include_router(dashboard.router)
 api_router.include_router(system.router)
 api_router.include_router(ecg.router)
+api_router.include_router(temperature.router)

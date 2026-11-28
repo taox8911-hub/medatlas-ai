@@ -156,6 +156,24 @@ report includes per-lead `samples` (mV, resampled), `raw_samples`, sampling rate
 source bbox, quality, calibration, R peaks, RR intervals, heart rate and
 algorithm version.
 
+### Temperature charts
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| POST | `/documents/{id}/temperature` | Queue chart digitisation for a page |
+| GET | `/documents/{id}/temperature` | Records for a document |
+| GET | `/temperature/{id}` | Report + corrections |
+| POST | `/temperature/{id}/corrections` | Append-only point correction (reviewer/admin) |
+| GET | `/temperature/{id}/corrections` | Correction history |
+| POST | `/temperature/merge` | Merge ≥2 successful records from one document |
+| GET | `/temperature/{id}/export?format=json|csv` | Export with corrections and provenance |
+
+The request configures the chart axis ranges (`temperature_min_c` /
+`temperature_max_c`, pulse, respiration, pain). The pipeline detects the grid and
+legend, reads the measurement type from the legend (`unknown` when unclear), and
+extracts curves at each time column. Missing printed timestamps are only inferred
+from a consistent grid interval and are flagged `timestamp_inferred=true`.
+
 ### Dashboard / system
 
 | Method | Path | Notes |

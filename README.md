@@ -21,7 +21,7 @@ MedAtlas AI 是一个模块化、可独立部署、支持 NVIDIA GPU 加速的�
 - JSON / CSV 导出，包含引擎版本、坐标、置信度和修订历史；
 - GPU / CPU 能力检测：检测到 GPU 不等于 GPU 推理，实际设备如实报告。
 
-**交付状态（2026-11-28）**：Phase 0、Phase 1、Phase 2 OCR 最小闭环与 Phase 3 ECG 数字化 MVP 已完成并通过测试；Phase 4 体温单、Phase 5 医学影像尚未实现。详见 [PROJECT_STATUS.md](PROJECT_STATUS.md)。
+**交付状态（2026-11-28）**：Phase 0、Phase 1、Phase 2 OCR 最小闭环、Phase 3 ECG 数字化与 Phase 4 体温单识别 MVP 已完成并通过测试；Phase 5 医学影像尚未实现。详见 [PROJECT_STATUS.md](PROJECT_STATUS.md)。
 
 ---
 
@@ -42,7 +42,7 @@ MedAtlas AI 是一个模块化、可独立部署、支持 NVIDIA GPU 加速的�
 | Dashboard / 系统状态 | ✅ 已实现并通过测试 | 全部来自真实 API |
 | Docker CPU/GPU 编排 | ✅ 已实现并通过本地验证 | 镜像构建成功，Compose 全栈启动；GPU OCR 在 GTX 1060 上验证 |
 | ECG 数字化 | ✅ 已实现并通过测试 | 12 导联合成图端到端：网格标定、OCR 导联识别、波形提取、R 波/心率、工作站与 JSON/CSV/NPZ 导出；真实手机照片未验证 |
-| 体温单识别 | 🟡 仅坐标标定与契约 | 版面、图例、曲线、跨页合并未实现 |
+| 体温单识别 | ✅ 已实现并通过测试 | 网格/图例/测量类型/体温/脉搏/呼吸/疼痛曲线、血压、人工修订、跨页合并；合成结构化图表验证，真实扫描件未验证 |
 | DICOM 解析与脱敏 | ✅ 模块已实现并通过测试 | 未接入影像 API / Viewer |
 | Orthanc 集成 | ⚠️ 部分实现 | REST 客户端已实现并 Mock 测试，未部署 |
 | MONAI 影像推理 / OHIF | ❌ 尚未实现 | 无模型权重、无推理代码、无 Viewer |

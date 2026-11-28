@@ -76,9 +76,15 @@ verify its business output. "Interface exists" is never reported as complete.
 
 | Capability | Status |
 | --- | --- |
-| Axis calibration helper | `implemented_tested` |
-| Data contract with `measurement_type=unknown` | `interface_only` |
-| Layout/grid detection, legend, curves, cross-page merge | `not_implemented` |
+| Grid/layout and axis-range calibration | `implemented_tested` — chart grid via long-line detection; explicit ranges + OCR temperature labels |
+| Legend OCR and colour swatch mapping | `implemented_tested` — RapidOCR + nearest coloured swatch |
+| Measurement type recognition (`unknown` fallback) | `implemented_tested` |
+| Temperature / pulse / respiration / pain curves | `implemented_tested` — synthetic structured charts |
+| Blood-pressure text extraction | `implemented_tested` — `\d+/\d+` with timestamp association |
+| Date/time association and inferred timestamps | `implemented_tested` — inferred values flagged |
+| Manual point corrections | `implemented_tested` — append-only DB records and API |
+| Same-document cross-page merge | `implemented_tested` — timestamps sorted, conflicts warned |
+| Real scanned charts / rotated photos | `not_implemented` — no accuracy claim |
 
 ## Medical imaging
 
@@ -103,7 +109,7 @@ verify its business output. "Interface exists" is never reported as complete.
 | Review workstation | `implemented_tested` | Browser approval verified; list/API tests |
 | Patient management | `implemented_tested` | Create/list; UI built and type-checked |
 | System status page | `implemented_tested` | Real GPU/OCR/feature status |
-| ECG / temperature / imaging pages | `partial` | ECG workstation implemented; temperature/imaging remain honest unavailable states |
+| ECG / temperature / imaging pages | `partial` | ECG and temperature workstations implemented; imaging remains an honest unavailable state |
 | i18n | `partial` | Chinese-first; shell/common strings have EN dictionary; pages not fully translated |
 | E2E browser automation (Playwright) | `not_implemented` | Manual browser verification only; automated browser CI pending |
 
@@ -131,7 +137,7 @@ verify its business output. "Interface exists" is never reported as complete.
 
 ```text
 python -m pytest -q
-60 passed
+65 passed
 
 cd frontend
 npm test          -> 7 passed (2 files)
@@ -140,7 +146,7 @@ npm run lint      -> passed
 npm run build     -> passed (dist generated)
 ruff check        -> passed
 ruff format --check -> passed
-mypy backend/app  -> passed (58 files)
+mypy backend/app  -> passed (62 files)
 docker compose config -> valid (CPU and GPU override combinations)
 docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build -> started
 scripts/smoke_test.py -> all checks passed against a live API
@@ -153,6 +159,13 @@ Docker GPU OCR (Celery worker, MinIO, PostgreSQL):
 Docker ECG (Celery ecg-worker):
   12-lead synthetic image -> succeeded in ~4 s (CPU)
   report -> 12 leads, 75 bpm, 8 px small grid, JSON/CSV/NPZ export
+
+Temperature chart (Celery chart-worker, synthetic structured chart):
+  measurement type -> axillary
+  4 series, 13 time columns; temperature/pulse values exact to fixture
+  2 blood-pressure readings; correction and CSV export verified
+  process time -> ~3.1 s (CPU)
+  2-page merge -> 25 sorted points (unit/API tests)
 ```
 
 Browser verification (manual, in-app Chromium): login as admin → dashboard →
@@ -176,7 +189,8 @@ Automated browser E2E (Playwright) is still not implemented.
 7. DICOM de-identification is a helper, not a validated PS3.15 profile.
 8. ECG is validated on synthetic/clean 12-lead scans only; real phone-photo
    distortion, non-colour grids and non-standard layouts are not accuracy-validated.
-   Temperature-chart and medical-imaging image pipelines remain unimplemented,
+   Temperature charts are validated on synthetic structured charts; scanned/rotated
+   real charts are not yet validated. Medical-imaging pipelines remain unimplemented
    and no imaging model weights are bundled.
 9. No full i18n coverage and no browser-driven E2E test yet.
 10. Python direct dependencies are pinned exactly; a hash-locked transitive lockfile
@@ -188,5 +202,5 @@ Automated browser E2E (Playwright) is still not implemented.
 1. Add Playwright tests for login → upload → OCR → review → export and the ECG workstation against the Docker stack.
 2. Improve table extraction (border detection, merged cells, multi-page tables) with a public dataset.
 3. Extend ECG with real licensed image evaluation, phone-photo robustness, rhythm strips, manual lead editing and WFDB export.
-4. Phase 4: temperature/vital-sign chart layout, legend, measurement-type and curve extraction.
+4. Phase 4 follow-up: real scanned temperature charts, symbol-based measurement types, rotated/multi-page photo robustness.
 5. Phase 5: DICOM upload/Study API, Orthanc integration behind a feature flag, OHIF and MONAI inference.

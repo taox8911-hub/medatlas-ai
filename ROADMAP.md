@@ -44,10 +44,14 @@ Every phase ends with tests and a `PROJECT_STATUS.md` update.
 
 ## v0.5 — Temperature charts
 
-- Chart layout, grid and axis detection.
-- Legend/symbol/colour-based measurement-type recognition (`unknown` when unclear).
-- Temperature, pulse, respiration, blood pressure and pain point extraction.
-- Cross-page merge and review UI.
+- [x] Chart layout, grid and axis-range detection (structured colour charts)
+- [x] Legend/swatch OCR and text-based measurement-type recognition (`unknown` when unclear)
+- [x] Temperature, pulse, respiration and pain point extraction
+- [x] Blood-pressure text extraction and date/time association (inferred timestamps flagged)
+- [x] Append-only manual corrections API/UI
+- [x] Same-document cross-page merge by timestamp with conflict warnings
+- [ ] Real scanned/rotated chart evaluation and symbol-only legend recognition
+- [ ] Cross-week/cross-document merge policy and point dragging on the image
 
 ## v0.6 — Medical imaging
 

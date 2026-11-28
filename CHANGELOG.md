@@ -33,7 +33,22 @@ All notable changes to this project are documented here. The format follows
   Orthanc client.
 - Docker CPU/GPU compose topology, worker images, nginx frontend image and
   environment detection scripts.
-- Initial Alembic migration, 60 backend tests and 7 frontend tests.
+- Initial Alembic migration, 65 backend tests and 7 frontend tests.
+
+### Added in Temperature Phase 4
+
+- Temperature/vital-sign chart pipeline: grid detection, legend/swatch OCR,
+  measurement-type recognition with `unknown` fallback, axis calibration,
+  temperature/pulse/respiration/pain curves, blood-pressure text, date mapping
+  with inferred-time flags, and per-series quality.
+- Temperature database models and migration, chart Celery worker, API endpoints,
+  JSON/CSV export, append-only corrections and same-document cross-page merge.
+- Temperature workstation: document upload/selection, recognition polling,
+  original image, per-series ECharts view, correction modal, blood-pressure table,
+  history and merge controls.
+- Synthetic chart fixture and unit/API tests; Docker `chart-worker` completed
+  a real chart task in ~3.1 s and corrections/export were verified through the
+  Docker API.
 
 ### Added in ECG Phase 3
 
@@ -61,9 +76,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Known limitations
 
-- Temperature-chart and medical-imaging image pipelines are not implemented.
-- ECG is validated on synthetic/clean scans; phone-photo distortion and
-  non-standard layouts are not accuracy-validated.
+- Temperature charts and ECG are validated on synthetic/structured images; real
+  scans and phone photos are not accuracy-validated.
+- Medical-imaging image pipelines are not implemented and no model weights are
+  bundled.
 - Table extraction and field extraction are partial.
 - GPU and CPU Docker stacks were built and started locally; GitHub Actions image
   builds still need to run on the pushed repository.

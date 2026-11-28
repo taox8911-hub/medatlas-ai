@@ -91,6 +91,11 @@ export function DashboardPage() {
           value={stats.ecg_records_total}
           hint={`成功 ${stats.ecg_records_by_status?.succeeded ?? 0} · 失败 ${stats.ecg_records_by_status?.failed ?? 0}`}
         />
+        <StatCard
+          label="体温单记录"
+          value={stats.temperature_records_total}
+          hint={`成功 ${stats.temperature_records_by_status?.succeeded ?? 0} · 失败 ${stats.temperature_records_by_status?.failed ?? 0}`}
+        />
         <StatCard label="患者档案" value={stats.patients_total} hint="伪匿名患者编号" />
       </div>
 

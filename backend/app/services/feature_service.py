@@ -107,9 +107,19 @@ def feature_statuses() -> list[FeatureStatus]:
         FeatureStatus(
             key="temperature_chart",
             name="Temperature chart recognition",
-            status="interface_only",
-            detail="Axis calibration helpers and data contracts exist; chart parsing is not implemented.",
-            endpoints=[],
+            status="implemented_tested",
+            detail=(
+                "Grid/layout detection, legend OCR, measurement-type recognition (unknown when "
+                "unclear), temperature/pulse/respiration/pain curves, blood-pressure text, "
+                "date mapping with inferred-time flags, manual corrections and same-document "
+                "cross-page merge. Validated on synthetic structured charts."
+            ),
+            endpoints=[
+                "/api/v1/documents/{id}/temperature",
+                "/api/v1/temperature/{id}",
+                "/api/v1/temperature/{id}/corrections",
+                "/api/v1/temperature/merge",
+            ],
         ),
         FeatureStatus(
             key="dicom",

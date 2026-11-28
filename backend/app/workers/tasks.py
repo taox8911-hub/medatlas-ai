@@ -60,10 +60,11 @@ def run_ecg_task(record_id: str) -> dict:
 
 
 @celery_app.task(name="medatlas.chart")
-def run_chart_task(task_id: str) -> dict:  # pragma: no cover - not implemented
-    raise NotImplementedError(
-        "Temperature chart pipeline is not implemented in this release; refusing to create a fake result."
-    )
+def run_chart_task(record_id: str) -> dict:
+    from app.services.temperature_service import execute_temperature_record
+
+    execute_temperature_record(record_id)
+    return {"record_id": record_id}
 
 
 @celery_app.task(name="medatlas.imaging")

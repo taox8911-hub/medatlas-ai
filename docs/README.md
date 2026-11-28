@@ -5,6 +5,7 @@
 | Architecture overview | [architecture/overview.md](architecture/overview.md) |
 | Architecture decisions | [architecture/](architecture/) |
 | API reference | [api/README.md](api/README.md) |
+| Temperature charts ADR | [architecture/adr-0008-temperature-charts.md](architecture/adr-0008-temperature-charts.md) |
 | Docker deployment | [deployment/docker.md](deployment/docker.md) |
 | Local development | [development/setup.md](development/setup.md) |
 | Testing | [development/testing.md](development/testing.md) |

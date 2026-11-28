@@ -6,6 +6,7 @@ from app.models.patient import Encounter, Patient
 from app.models.review import FieldRevision, ReviewTask
 from app.models.system import ModelRegistry
 from app.models.task import OCRResult, OCRTask
+from app.models.temperature import TemperatureCorrectionModel, TemperatureRecordModel
 from app.models.user import User
 
 __all__ = [
@@ -21,5 +22,7 @@ __all__ = [
     "OCRTask",
     "Patient",
     "ReviewTask",
+    "TemperatureCorrectionModel",
+    "TemperatureRecordModel",
     "User",
 ]

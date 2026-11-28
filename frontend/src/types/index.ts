@@ -230,6 +230,8 @@ export interface DashboardStats {
   ocr_tasks_by_status: Record<string, number>;
   ecg_records_total: number;
   ecg_records_by_status: Record<string, number>;
+  temperature_records_total: number;
+  temperature_records_by_status: Record<string, number>;
   review_pending: number;
   review_approved: number;
   review_rejected: number;
@@ -374,4 +376,89 @@ export interface ECGRecordSummary {
 
 export interface ECGRecordDetail extends ECGRecordSummary {
   report: ECGReport | null;
+}
+
+export interface TemperaturePoint {
+  series: string;
+  value: number;
+  unit: string;
+  column_index: number;
+  pixel_x: number;
+  pixel_y: number;
+  timestamp: string | null;
+  timestamp_inferred: boolean;
+  original_value?: number;
+  reviewed_value?: number;
+}
+
+export interface TemperatureLegendEntry {
+  series: string;
+  label: string;
+  color_rgb: number[];
+  swatch_bbox: number[];
+}
+
+export interface TemperatureReport {
+  id: string;
+  source_document_id: string;
+  page_number: number;
+  measurement_type: string;
+  series: Record<string, TemperaturePoint[]>;
+  legend: TemperatureLegendEntry[];
+  axis: Record<string, unknown>;
+  timestamps: Array<string | null>;
+  blood_pressure: Array<{
+    systolic: number;
+    diastolic: number;
+    unit: string;
+    column_index: number;
+    timestamp: string | null;
+    source_text: string;
+  }>;
+  image_quality: {
+    score: number;
+    grid_confidence?: number;
+    columns?: number;
+    rows?: number;
+    points?: number;
+    measurement_type?: string;
+    missing_timestamps?: number;
+  };
+  warnings: string[];
+  provenance: Record<string, unknown>;
+}
+
+export interface TemperatureCorrection {
+  id: string;
+  record_id: string;
+  series: string;
+  point_index: number;
+  timestamp: string | null;
+  original_value: number;
+  revised_value: number;
+  reason: string | null;
+  corrected_by: string | null;
+  created_at: string;
+}
+
+export interface TemperatureRecordSummary {
+  id: string;
+  document_id: string;
+  page_number: number;
+  status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+  options: Record<string, unknown>;
+  measurement_type: string | null;
+  series_count: number;
+  engine: string;
+  algorithm_version: string | null;
+  error_message: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TemperatureRecordDetail extends TemperatureRecordSummary {
+  report: TemperatureReport | null;
+  corrections: TemperatureCorrection[];
 }

@@ -1,16 +1,14 @@
-"""Temperature / vital-sign chart analysis contracts.
+"""Temperature / vital-sign chart analysis.
 
-The pure calibration helper is implemented and tested.  Chart layout analysis,
-legend recognition and curve digitisation are not implemented; the entry point
-raises instead of returning fabricated values.
+The image pipeline, calibration helpers and data contracts are implemented. See
+``pipeline.analyze_temperature_chart`` for the supported structured charts and
+their limitations.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any
-
-from modules.common import ModuleNotImplementedError
 
 
 class ChartCalibrationError(ValueError):
@@ -56,6 +54,30 @@ class AxisCalibration:
 
 
 @dataclass
+class TemperaturePoint:
+    series: str
+    value: float
+    unit: str
+    column_index: int
+    pixel_x: float
+    pixel_y: float
+    timestamp: str | None = None
+    timestamp_inferred: bool = False
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "series": self.series,
+            "value": self.value,
+            "unit": self.unit,
+            "column_index": self.column_index,
+            "pixel_x": self.pixel_x,
+            "pixel_y": self.pixel_y,
+            "timestamp": self.timestamp,
+            "timestamp_inferred": self.timestamp_inferred,
+        }
+
+
+@dataclass
 class TemperatureChartResult:
     measurement_type: str = "unknown"
     temperature_points: list[dict[str, Any]] = field(default_factory=list)
@@ -66,11 +88,24 @@ class TemperatureChartResult:
     provenance: dict[str, Any] = field(default_factory=dict)
 
 
-def analyze_temperature_chart(*_args: Any, **_kwargs: Any) -> TemperatureChartResult:
-    raise ModuleNotImplementedError(
-        "Temperature chart layout parsing, legend/measurement-type recognition and "
-        "curve digitisation are not implemented in this release. Axis calibration "
-        "helpers are implemented and tested."
+def analyze_temperature_chart(
+    image_bytes: bytes,
+    *,
+    source_document_id: str,
+    page_number: int = 1,
+    options: Any = None,
+    ocr_engine: Any = None,
+) -> Any:
+    from modules.medical_chart.temperature.pipeline import (
+        analyze_temperature_chart as _analyze,
+    )
+
+    return _analyze(
+        image_bytes,
+        source_document_id=source_document_id,
+        page_number=page_number,
+        options=options,
+        ocr_engine=ocr_engine,
     )
 
 
