@@ -36,8 +36,8 @@ verify its business output. "Interface exists" is never reported as complete.
 | Audit log | `implemented_tested` | Login, upload, task, revision, decision, export |
 | Task dispatch abstraction | `implemented_tested` | Local thread dispatcher tested; Celery/Redis exercised end-to-end with the Docker GPU OCR worker |
 | Dashboard statistics | `implemented_tested` | Real SQL aggregates + live GPU/service probes |
-| GPU / provider detection | `implemented_tested` | Host probes plus Celery worker health task; reports actual ONNX Runtime session providers, no capability inflation |
-| Docker CPU/GPU stack | `implemented_tested` | Built and started locally 2026-11-28; PostgreSQL/Redis/MinIO/Celery integration exercised; GPU OCR verified |
+| GPU / provider detection | `implemented_tested` | Host probes plus Celery worker health tasks for OCR and torch; reports actual ONNX Runtime session providers and the torch/CUDA runtime that runs imaging, no capability inflation |
+| Docker CPU/GPU stack | `implemented_tested` | Built and started locally 2026-11-28; PostgreSQL/Redis/MinIO/Celery integration exercised; GPU OCR and GPU TorchScript imaging inference verified |
 | CI workflows | `implemented_untested` | Workflow files provided; not executed (repository not pushed) |
 
 ## OCR and document intelligence
@@ -94,9 +94,9 @@ verify its business output. "Interface exists" is never reported as complete.
 | DICOM PHI replacement | `implemented_tested` | Replaces patient/institution tags; **not** validated against PS3.15 full profile |
 | DICOM upload API / Study-Series-Instance persistence | `implemented_tested` | Upload, anonymised storage, list/detail, preview, DICOM download, audit |
 | Orthanc REST client | `implemented_tested` | Orthanc 1.13 + DICOMweb deployed in Compose; anonymised upload/status/study query verified |
-| OHIF Viewer | `not_implemented` | —|
-| MONAI inference | `not_implemented` | Adapter contract only; no torch/MONAI in verified env, no weights |
-| Segmentation visualization | `not_implemented` | —|
+| OHIF Viewer | `implemented_untested` | Served by Orthanc OHIF plugin; DICOMweb and launch URL verified, interactive load not automated (shared basic auth) |
+| TorchScript segmentation inference | `implemented_tested` | Synthetic module runs through local tests and Docker Celery worker on CPU and CUDA; no clinical weights bundled |
+| Segmentation overlay / mask storage | `implemented_tested` | Real output stored as PNG overlay + NPZ mask; endpoints tested; synthetic test model only |
 
 ## Frontend
 
@@ -109,7 +109,7 @@ verify its business output. "Interface exists" is never reported as complete.
 | Review workstation | `implemented_tested` | Browser approval verified; list/API tests |
 | Patient management | `implemented_tested` | Create/list; UI built and type-checked |
 | System status page | `implemented_tested` | Real GPU/OCR/feature status |
-| ECG / temperature / imaging pages | `implemented_tested` | ECG, temperature and DICOM imaging workstations implemented; imaging inference remains blocked |
+| ECG / temperature / imaging pages | `implemented_tested` | ECG, temperature and DICOM workstations; imaging tasks, overlay and mask download; inference requires operator-supplied weights |
 | i18n | `partial` | Chinese-first; shell/common strings have EN dictionary; pages not fully translated |
 | E2E browser automation (Playwright) | `not_implemented` | Manual browser verification only; automated browser CI pending |
 
@@ -126,7 +126,8 @@ verify its business output. "Interface exists" is never reported as complete.
 | Docker GPU worker | onnxruntime-gpu 1.23.2, providers: `TensorrtExecutionProvider`, `CUDAExecutionProvider`, `CPUExecutionProvider` |
 | OCR inference device | **cuda** in the Docker GPU worker; CPU in the local development venv |
 | GPU OCR verification | 2026-11-28, synthetic 2200x1500 image, 8 text lines, mean confidence 0.955 |
-| PyTorch | Not installed (expected only in optional torch-worker) |
+| PyTorch | 2.14.1+cu126 in the local development venv; torch-worker image PyTorch 2.5.1 with CUDA 12.4 |
+| Torch imaging worker | Docker `torch` profile verified CPU and CUDA (`NVIDIA GeForce GTX 1060 6GB`) |
 | Docker | Docker Desktop 29.1.2 / Compose 2.40.3, running; CPU/GPU stack built and started |
 
 > A detected GPU does not mean GPU inference. The Docker worker verifies
@@ -137,7 +138,7 @@ verify its business output. "Interface exists" is never reported as complete.
 
 ```text
 python -m pytest -q
-72 passed
+78 passed
 
 cd frontend
 npm test          -> 7 passed (2 files)
@@ -146,7 +147,7 @@ npm run lint      -> passed
 npm run build     -> passed (dist generated)
 ruff check        -> passed
 ruff format --check -> passed
-mypy backend/app  -> passed (66 files)
+mypy backend/app  -> passed (67 files)
 docker compose config -> valid (CPU and GPU override combinations)
 docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build -> started
 scripts/smoke_test.py -> all checks passed against a live API
@@ -177,13 +178,23 @@ DICOM/imaging API (local tests):
   upload -> anonymised storage, Study/Series/Instance persisted
   duplicate SOP Instance -> idempotent response
   preview -> PNG from real pixel data; DICOM download -> anonymised bytes
-  model registry -> inference rejected without weights/runtime (no fake mask)
+  model registry -> inference rejected when adapter/weights are missing
+  TorchScript pipeline -> task queued, succeeded, overlay PNG + mask NPZ served
+  test model -> synthetic 1x1 convolution trace; not a clinical model
 
 Orthanc/OHIF (Docker):
   Orthanc 1.13 + DICOMweb + OHIF -> available
   anonymised DICOM upload -> instance ID returned, no warnings
   DICOMweb /dicom-web/studies -> 200 with uploaded study
   OHIF launch URL -> generated .../ohif/viewer?StudyInstanceUIDs=...
+
+TorchScript imaging worker (Docker Celery + PostgreSQL + MinIO):
+  synthetic model -> registered in /app/models/weights, loaded by torch-worker
+  CPU task   -> succeeded, 1 slice, positive_fraction 0.25
+  CUDA task  -> succeeded, device=cuda, batch_size=1, empty_cache=true
+  system/gpu -> medical_imaging=cuda, torch 2.5.1+cu124, GTX 1060, source=worker
+  overlay -> 200 image/png; mask -> 200 application/octet-stream (NPZ)
+  worker log -> medatlas.imaging succeeded in ~3.3 s (CPU) / ~3.6 s (CUDA)
 ```
 
 Browser verification (manual, in-app Chromium): login as admin → dashboard →
@@ -211,10 +222,11 @@ Automated browser E2E (Playwright) is still not implemented.
    de-identified target-hospital sample; other hospitals and rotated scans are not
    yet validated. Pulse and heart-rate markers are not separated, pain values can
    carry a glyph-baseline offset, and blood pressure is date-level only.
-   Medical imaging supports DICOM ingest/browse/preview and Orthanc/DICOMweb/OHIF
-   locally; MONAI inference remains blocked because no validated model weights or
-   model-specific adapter are bundled. OHIF interactive loading was not automated
-   because it shares Orthanc basic authentication.
+   Medical imaging supports DICOM ingest/browse/preview, Orthanc/DICOMweb/OHIF
+   locally, and TorchScript segmentation with operator-supplied weights. No
+   clinical weights are bundled, the adapter is 2D slice-based (not a full 3D
+   MONAI pipeline), and results are not clinically validated. OHIF interactive
+   loading was not automated because it shares Orthanc basic authentication.
 9. No full i18n coverage and no browser-driven E2E test yet.
 10. Python direct dependencies are pinned exactly; a hash-locked transitive lockfile
     (pip-compile/uv lock) is not yet provided. The frontend uses a committed
@@ -226,4 +238,6 @@ Automated browser E2E (Playwright) is still not implemented.
 2. Improve table extraction (border detection, merged cells, multi-page tables) with a public dataset.
 3. Extend ECG with real licensed image evaluation, phone-photo robustness, rhythm strips, manual lead editing and WFDB export.
 4. Phase 4 follow-up: real scanned temperature charts, symbol-based measurement types, rotated/multi-page photo robustness.
-5. Phase 5: DICOM upload/Study API, Orthanc integration behind a feature flag, OHIF and MONAI inference.
+5. Phase 5: obtain a licensed clinical model with a defined input/label spec,
+   add its adapter and 3D/label-map handling, validate against a public dataset,
+   and add an authenticated OHIF reverse proxy.

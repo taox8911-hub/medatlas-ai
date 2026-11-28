@@ -54,7 +54,10 @@ class ImagingRepository:
             self.db.scalars(
                 select(ImagingInstance)
                 .where(ImagingInstance.series_id == series_id)
-                .order_by(ImagingInstance.instance_number)
+                .order_by(
+                    ImagingInstance.instance_number.asc().nulls_last(),
+                    ImagingInstance.created_at,
+                )
             )
         )
 

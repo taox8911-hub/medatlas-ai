@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 from fastapi.testclient import TestClient
 from fixtures.dicom_synthetic import synthetic_ct
 
@@ -97,6 +98,7 @@ def test_model_registry_and_blocked_inference(
             "version": "0.0-test",
             "license": "Apache-2.0",
             "weight_path": "missing.pt",
+            "metadata": {"adapter": "torchscript_2d"},
             "description": "Test registry entry; no real weights.",
         },
     )
@@ -126,3 +128,75 @@ def test_model_registry_and_blocked_inference(
     tasks = client.get("/api/v1/imaging/inference", headers=researcher_headers)
     assert tasks.status_code == 200
     assert tasks.json() == []
+
+
+@pytest.mark.ocr
+def test_torchscript_inference_pipeline(
+    client: TestClient,
+    admin_headers: dict[str, str],
+    researcher_headers: dict[str, str],
+    tmp_path,
+) -> None:
+    import time
+
+    import torch
+
+    model_path = tmp_path / "synthetic_segmentation.pt"
+    module = torch.nn.Sequential(
+        torch.nn.Conv2d(1, 1, kernel_size=1),
+        torch.nn.Sigmoid(),
+    )
+    traced = torch.jit.trace(module, torch.zeros(1, 1, 16, 16))
+    traced.save(str(model_path))
+
+    upload = _upload(client, researcher_headers).json()
+    series_id = upload["series"]["id"]
+    created = client.post(
+        "/api/v1/imaging/models",
+        headers=admin_headers,
+        json={
+            "name": "synthetic-torchscript-seg",
+            "task_type": "segmentation",
+            "framework": "torchscript",
+            "version": "test",
+            "metadata": {
+                "adapter": "torchscript_2d",
+                "weight_path": str(model_path),
+                "input_size": [16, 16],
+                "threshold": 0.2,
+            },
+        },
+    )
+    assert created.status_code == 201, created.text
+    model_id = created.json()["id"]
+    task = client.post(
+        "/api/v1/imaging/inference",
+        headers=researcher_headers,
+        json={"series_id": series_id, "model_id": model_id, "options": {"threshold": 0.2}},
+    )
+    assert task.status_code == 201, task.text
+    task_id = task.json()["id"]
+
+    deadline = time.time() + 120
+    body = None
+    while time.time() < deadline:
+        response = client.get(f"/api/v1/imaging/inference/{task_id}", headers=researcher_headers)
+        assert response.status_code == 200
+        body = response.json()
+        if body["status"] in {"succeeded", "failed"}:
+            break
+        time.sleep(0.2)
+    assert body["status"] == "succeeded", body.get("error_message")
+    result = body["result"]
+    assert result["adapter"] == "torchscript_2d"
+    assert result["slices"] == 1
+    assert result["clinical"] is False
+    assert 0.0 <= result["positive_fraction"] <= 1.0
+    assert result["mask_key"] and result["overlay_key"]
+
+    overlay = client.get(f"/api/v1/imaging/inference/{task_id}/overlay", headers=researcher_headers)
+    assert overlay.status_code == 200
+    assert overlay.content.startswith(b"\x89PNG")
+    mask = client.get(f"/api/v1/imaging/inference/{task_id}/mask", headers=researcher_headers)
+    assert mask.status_code == 200
+    assert mask.content[:2] == b"PK"

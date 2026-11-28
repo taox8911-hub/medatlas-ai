@@ -101,9 +101,69 @@ def torch_info() -> dict[str, Any]:
             "version": getattr(torch, "__version__", None),
             "cuda_available": bool(torch.cuda.is_available()),
             "device_count": int(torch.cuda.device_count()) if torch.cuda.is_available() else 0,
+            "source": "api",
         }
     except Exception:
-        return {"installed": False, "version": None, "cuda_available": False, "device_count": 0}
+        return {
+            "installed": False,
+            "version": None,
+            "cuda_available": False,
+            "device_count": 0,
+            "source": "api",
+        }
+
+
+_TORCH_STATUS_CACHE: dict[str, Any] = {"checked_at": 0.0, "value": None}
+_TORCH_STATUS_TTL_S = 60.0
+
+
+def _worker_torch_status() -> dict[str, Any]:
+    from app.workers.celery_app import celery_app
+
+    result = celery_app.send_task("medatlas.torch.health", queue="imaging")
+    # Importing torch inside the worker takes ~7 s on a cold process.
+    payload = result.get(timeout=12.0)
+    if not isinstance(payload, dict):
+        raise ValueError(f"Unexpected torch worker payload: {payload!r}")
+    return payload
+
+
+def torch_runtime_status(force: bool = False) -> dict[str, Any]:
+    """Return the torch/CUDA runtime that actually runs imaging inference.
+
+    In Celery deployments inference lives in the optional torch worker, so the
+    API must not report its own CPU-only environment as the imaging runtime.
+    """
+    now = time.time()
+    cached = _TORCH_STATUS_CACHE.get("value")
+    if (
+        not force
+        and cached is not None
+        and now - float(_TORCH_STATUS_CACHE.get("checked_at", 0.0)) < _TORCH_STATUS_TTL_S
+    ):
+        return cached
+
+    if settings.task_dispatcher == "celery":
+        try:
+            value = _worker_torch_status()
+        except Exception as exc:
+            value = {
+                "installed": False,
+                "version": None,
+                "cuda_available": False,
+                "device_count": 0,
+                "source": "worker",
+                "error": (
+                    "The optional torch worker is not running (docker compose "
+                    f"--profile torch up -d torch-worker): {exc}"
+                ),
+            }
+    else:
+        value = torch_info()
+
+    _TORCH_STATUS_CACHE["checked_at"] = now
+    _TORCH_STATUS_CACHE["value"] = value
+    return value
 
 
 @functools.lru_cache(maxsize=1)
@@ -190,7 +250,7 @@ def ocr_engine_status(force: bool = False) -> dict[str, Any]:
 def gpu_status() -> dict[str, Any]:
     smi = nvidia_smi_info()
     ort = onnxruntime_info()
-    torch = torch_info()
+    torch = torch_runtime_status()
     ocr = ocr_engine_status()
     ocr_source = ocr.get("source")
     worker_gpu = ocr.get("gpu") if isinstance(ocr.get("gpu"), dict) else None
@@ -206,6 +266,25 @@ def gpu_status() -> dict[str, Any]:
         }
     cuda_provider = "CUDAExecutionProvider" in ort.get("available_providers", [])
     actual_ocr_device = ocr.get("device", "none")
+    imaging_device = (
+        "cuda"
+        if torch.get("cuda_available")
+        else "cpu"
+        if torch.get("installed")
+        else "unavailable"
+    )
+    notes = [
+        "A host CUDA Toolkit version is not equivalent to the CUDA runtime inside a container.",
+        "The OCR runtime uses onnxruntime; GPU OCR requires onnxruntime-gpu.",
+        "PyTorch/MONAI imaging inference runs only in the optional torch-worker image.",
+    ]
+    if torch.get("error"):
+        notes.append(str(torch["error"]))
+    elif torch.get("device_name"):
+        notes.append(
+            f"Imaging runtime: torch {torch.get('version')} on {torch['device_name']} "
+            f"(CC {torch.get('compute_capability')})."
+        )
     return {
         "gpus": smi.get("gpus", []),
         "nvidia_driver_version": smi.get("driver_version"),
@@ -221,13 +300,9 @@ def gpu_status() -> dict[str, Any]:
         "ocr_engine_source": ocr_source,
         "actual_inference_devices": {
             "ocr": actual_ocr_device,
-            "medical_imaging": "cuda" if torch.get("cuda_available") else "unavailable",
+            "medical_imaging": imaging_device,
         },
-        "notes": [
-            "A host CUDA Toolkit version is not equivalent to the CUDA runtime inside a container.",
-            "The OCR runtime uses onnxruntime; GPU OCR requires onnxruntime-gpu.",
-            "PyTorch/MONAI imaging inference runs only in the optional torch-worker image.",
-        ],
+        "notes": notes,
     }
 
 

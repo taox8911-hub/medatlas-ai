@@ -37,6 +37,7 @@ import type {
   ImagingSeries,
   ImagingStudy,
   ImagingStudyDetail,
+  InferenceTask,
 } from "@/types";
 
 export function ImagingWorkstationPage() {
@@ -51,6 +52,7 @@ export function ImagingWorkstationPage() {
   const [uploading, setUploading] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
   const [selectedModel, setSelectedModel] = useState<string | undefined>();
+  const [overlayTaskId, setOverlayTaskId] = useState<string | null>(null);
   const [form] = Form.useForm();
 
   const studiesQuery = useQuery({ queryKey: ["imaging-studies"], queryFn: imagingApi.studies });
@@ -72,9 +74,16 @@ export function ImagingWorkstationPage() {
   const inferenceQuery = useQuery({
     queryKey: ["imaging-inference"],
     queryFn: imagingApi.inferenceTasks,
+    refetchInterval: (query) =>
+      (query.state.data ?? []).some((task) => task.status === "queued" || task.status === "running")
+        ? 3000
+        : false,
   });
   const { url: previewUrl, error: previewError } = useBlobUrl(
     instanceId ? imagingApi.previewPath(instanceId) : null,
+  );
+  const { url: overlayUrl, error: overlayError } = useBlobUrl(
+    overlayTaskId ? imagingApi.inferenceOverlayPath(overlayTaskId) : null,
   );
   const study: ImagingStudyDetail | undefined = studyQuery.data;
   const series = study?.series.find((item) => item.id === seriesId) ?? null;
@@ -177,8 +186,71 @@ export function ImagingWorkstationPage() {
     { title: "任务", dataIndex: "task_type" },
     { title: "框架", dataIndex: "framework" },
     { title: "版本", dataIndex: "version" },
+    {
+      title: "适配器",
+      key: "adapter",
+      render: (_, row) => String(row.model_metadata.adapter ?? "未声明"),
+    },
     { title: "权重", key: "weights", render: (_, row) => String(row.model_metadata.weight_path ?? "未配置") },
     { title: "状态", dataIndex: "status", render: (value: string) => <Tag>{value}</Tag> },
+  ];
+
+  const inferenceColumns: ColumnsType<InferenceTask> = [
+    {
+      title: "状态",
+      dataIndex: "status",
+      width: 100,
+      render: (value: string) => (
+        <Tag color={value === "succeeded" ? "green" : value === "failed" ? "red" : "blue"}>
+          {value}
+        </Tag>
+      ),
+    },
+    {
+      title: "模型",
+      key: "model",
+      render: (_, row) => modelsQuery.data?.find((item) => item.id === row.model_id)?.name ?? row.model_id,
+    },
+    {
+      title: "结果",
+      key: "result",
+      render: (_, row) => {
+        if (row.error_message) {
+          return <Tooltip title={row.error_message}><span style={{ color: "#b91c1c" }}>失败</span></Tooltip>;
+        }
+        if (!row.result) return "—";
+        const slices = row.result.slices;
+        const positive = row.result.positive_fraction;
+        return `${String(slices ?? "?")} 层 · 阳性 ${typeof positive === "number" ? (positive * 100).toFixed(3) : "?"}%`;
+      },
+    },
+    { title: "创建时间", dataIndex: "created_at", width: 180 },
+    {
+      title: "操作",
+      key: "actions",
+      width: 210,
+      render: (_, row) =>
+        row.status === "succeeded" && row.result ? (
+          <Space>
+            <Button size="small" icon={<EyeOutlined />} onClick={() => setOverlayTaskId(row.id)}>
+              叠加图
+            </Button>
+            <Button
+              size="small"
+              onClick={() =>
+                void imagingApi
+                  .downloadInferenceMask(row.id)
+                  .then(() => message.success("已下载掩膜 NPZ"))
+                  .catch((error) => message.error(getErrorMessage(error)))
+              }
+            >
+              掩膜
+            </Button>
+          </Space>
+        ) : (
+          "—"
+        ),
+    },
   ];
 
   return (
@@ -245,15 +317,12 @@ export function ImagingWorkstationPage() {
               <h3>推理运行时</h3>
             </div>
             <p className="upload-note">
-              影像推理需要模型权重与 torch-worker 适配器。系统不会在没有权重时生成分割结果；
-              当前没有可用的真实分割模型。
+              影像推理使用 TorchScript 分割模型：权重必须由你放置到服务器路径，适配器与输入尺寸在模型
+              元数据中声明。系统不会自动下载权重，也不会在缺少权重时生成空白掩膜。输出仅用于研究，
+              不是诊断结论。
             </p>
-            <Button
-              icon={<ExperimentOutlined />}
-              disabled
-              title="未注册可用模型权重与 torch-worker 适配器"
-            >
-              新建推理（当前不可用）
+            <Button icon={<ExperimentOutlined />} href="#imaging-inference-panel">
+              查看推理任务
             </Button>
           </div>
         </div>
@@ -443,23 +512,60 @@ export function ImagingWorkstationPage() {
           pagination={false}
           locale={{ emptyText: "没有注册模型。权重不会自动下载。" }}
         />
-        {inferenceQuery.data?.length ? (
-          <Alert
-            style={{ marginTop: 12 }}
-            type="warning"
-            showIcon
-            message={`推理任务 ${inferenceQuery.data.length} 个`}
-            description="未实现通用 MONAI 适配器时任务会明确失败或被拒绝，不会生成空白掩膜。"
-          />
+        {inferenceQuery.data ? (
+          <div id="imaging-inference-panel" style={{ marginTop: 16 }}>
+            <div className="panel-title">
+              <h3>推理任务</h3>
+              <Button size="small" icon={<ReloadOutlined />} onClick={() => void inferenceQuery.refetch()}>
+                刷新
+              </Button>
+            </div>
+            <Table<InferenceTask>
+              rowKey="id"
+              size="small"
+              columns={inferenceColumns}
+              dataSource={inferenceQuery.data}
+              pagination={{ pageSize: 5 }}
+              locale={{ emptyText: "没有推理任务" }}
+            />
+          </div>
         ) : null}
       </div>
+
+      {overlayTaskId ? (
+        <div className="panel" style={{ marginTop: 16 }}>
+          <div className="panel-title">
+            <h3>分割叠加图</h3>
+            <Button size="small" onClick={() => setOverlayTaskId(null)}>
+              关闭
+            </Button>
+          </div>
+          {overlayError ? (
+            <Alert type="error" showIcon message={overlayError} />
+          ) : overlayUrl ? (
+            <img
+              src={overlayUrl}
+              alt="Segmentation overlay"
+              style={{ width: "100%", maxHeight: 480, objectFit: "contain", background: "#0f172a" }}
+            />
+          ) : (
+            <LoadingBlock />
+          )}
+          <Alert
+            style={{ marginTop: 10 }}
+            type="info"
+            showIcon
+            message="这是模型在单层中间切片上的红色叠加，不是临床诊断。完整掩膜请下载 NPZ。"
+          />
+        </div>
+      ) : null}
 
       <Alert
         style={{ marginTop: 16 }}
         type="warning"
         showIcon
         message="研究用途与限制"
-        description="DICOM 脱敏不是经过验证的 PS3.15 全量配置；OHIF 仅提供可配置启动链接，未在本环境部署验证；MONAI 推理无权重、无适配器，页面不会展示伪造分割结果。"
+        description="DICOM 脱敏不是经过验证的 PS3.15 全量配置；OHIF 由 Orthanc 提供并共享登录；仓库不附带临床模型权重。页面上的推理只使用你自行提供的 TorchScript 权重，输出未经临床验证。"
       />
 
       <Modal
@@ -474,7 +580,24 @@ export function ImagingWorkstationPage() {
         <Form
           form={form}
           layout="vertical"
-          onFinish={(values) => registerModelMutation.mutate(values)}
+          onFinish={(values) => {
+            const size = String(values.input_size_text ?? "256,256")
+              .split(",")
+              .map((part) => Number(part.trim()));
+            if (size.length !== 2 || size.some((value) => !Number.isFinite(value) || value <= 0)) {
+              message.error("输入尺寸必须是两个正整数，例如 256,256");
+              return;
+            }
+            registerModelMutation.mutate({
+              ...values,
+              input_size_text: undefined,
+              metadata: {
+                ...(values.metadata ?? {}),
+                input_size: size,
+                threshold: Number(values.metadata?.threshold ?? 0.5),
+              },
+            });
+          }}
         >
           <Form.Item name="name" label="模型名称" rules={[{ required: true }]}>
             <Input />
@@ -482,14 +605,44 @@ export function ImagingWorkstationPage() {
           <Form.Item name="task_type" label="任务类型" initialValue="segmentation">
             <Input />
           </Form.Item>
-          <Form.Item name="framework" label="框架" initialValue="monai">
+          <Form.Item name="framework" label="框架" initialValue="torchscript">
             <Input />
           </Form.Item>
           <Form.Item name="version" label="版本">
             <Input />
           </Form.Item>
-          <Form.Item name="weight_path" label="权重路径（必须由用户放置）">
-            <Input placeholder="models/weights/..." />
+          <Form.Item
+            name={["metadata", "adapter"]}
+            label="适配器"
+            initialValue="torchscript_2d"
+            rules={[{ required: true }]}
+          >
+            <Input placeholder="torchscript_2d" />
+          </Form.Item>
+          <Form.Item name="input_size_text" label="输入尺寸（宽,高）" initialValue="256,256">
+            <Input placeholder="256,256" />
+          </Form.Item>
+          <Form.Item name={["metadata", "threshold"]} label="阈值" initialValue={0.5}>
+            <Input type="number" step={0.05} min={0.01} max={0.99} />
+          </Form.Item>
+          <Form.Item
+            name={["metadata", "apply_sigmoid"]}
+            label="输出处理"
+            initialValue
+            tooltip="模型输出 logits 时保持开启；模型已输出概率时关闭，避免重复 sigmoid。"
+          >
+            <Select
+              options={[
+                { value: true, label: "对输出应用 sigmoid（logits）" },
+                { value: false, label: "输出已是概率（不转换）" },
+              ]}
+            />
+          </Form.Item>
+          <Form.Item
+            name="weight_path"
+            label="权重路径（绝对路径；Docker 中为 /app/models/weights/...）"
+          >
+            <Input placeholder="/app/models/weights/model.pt" />
           </Form.Item>
           <Form.Item name="license" label="许可证">
             <Input />

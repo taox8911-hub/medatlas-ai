@@ -26,5 +26,6 @@ celery_app.conf.update(
         "medatlas.ecg": {"queue": "ecg"},
         "medatlas.chart": {"queue": "chart"},
         "medatlas.imaging": {"queue": "imaging"},
+        "medatlas.torch.health": {"queue": "imaging"},
     },
 )

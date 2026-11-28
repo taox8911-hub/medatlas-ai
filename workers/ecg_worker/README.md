@@ -1,11 +1,10 @@
-# ECG worker (pipeline not implemented)
+# ECG worker
 
-The ECG queue is defined (`medatlas.ecg`) and the `ecg-worker` service is part of
-the CPU Compose topology, but the image-to-signal pipeline is not implemented in
-this release.
+The `ecg-worker` consumes the Celery `ecg` queue (`medatlas.ecg`) and runs the
+real ECG image pipeline: quality/perspective checks, grid calibration, lead-label
+OCR, trace extraction, filtering and R-peak/heart-rate measurement.
 
-What is implemented and tested: calibration, pixel-to-mV/time digitisation,
-filtering, R-peak detection and heart-rate calculation on synthetic signals.
-
-The Celery task explicitly raises `NotImplementedError` rather than returning an
-empty waveform or fabricated heart rate. See `modules/medical_chart/ecg/`.
+It writes an ECG record and exports JSON/CSV/NPZ. Validation is on synthetic
+clean 12-lead scans; real phone photos and non-standard layouts are not
+accuracy-validated. See `modules/medical_chart/ecg/` and
+[`PROJECT_STATUS.md`](../../PROJECT_STATUS.md).

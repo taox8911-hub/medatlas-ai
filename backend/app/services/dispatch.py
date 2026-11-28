@@ -18,6 +18,8 @@ class TaskDispatcher(Protocol):
 
     def dispatch_chart(self, record_id: str) -> str | None: ...
 
+    def dispatch_imaging(self, task_id: str) -> str | None: ...
+
 
 class LocalDispatcher:
     """Run OCR and ECG jobs in a background thread inside the API process.
@@ -49,6 +51,12 @@ class LocalDispatcher:
         self._executor.submit(execute_temperature_record, record_id)
         return f"local:{record_id}"
 
+    def dispatch_imaging(self, task_id: str) -> str | None:
+        from app.services.imaging_tasks import execute_imaging_inference
+
+        self._executor.submit(execute_imaging_inference, task_id)
+        return f"local:{task_id}"
+
 
 class CeleryDispatcher:
     def dispatch_ocr(self, task_id: str) -> str | None:
@@ -67,6 +75,12 @@ class CeleryDispatcher:
         from app.workers.tasks import run_chart_task
 
         result = run_chart_task.apply_async(args=[record_id], queue="chart")
+        return result.id
+
+    def dispatch_imaging(self, task_id: str) -> str | None:
+        from app.workers.tasks import run_imaging_task
+
+        result = run_imaging_task.apply_async(args=[task_id], queue="imaging")
         return result.id
 
 

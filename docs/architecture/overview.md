@@ -114,5 +114,5 @@ never mutate the block.
 
 ## Non-goals for v0.1
 
-ECG/temperature/imaging image pipelines, clinical diagnosis, full PS3.15
-de-identification, multicast DICOM, and OHIF integration are not implemented.
+Clinical diagnosis, full PS3.15 de-identification and multicast DICOM are not
+implemented. OHIF is served by Orthanc but interactive loading is not automated.

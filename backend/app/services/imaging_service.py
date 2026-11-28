@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.logging import get_logger
-from app.models.enums import AuditAction, ModelStatus
+from app.models.enums import AuditAction, ModelStatus, TaskStatus
 from app.models.imaging import ImagingInferenceTask, ImagingInstance, ImagingSeries, ImagingStudy
 from app.models.system import ModelRegistry
 from app.models.user import User
@@ -344,6 +344,15 @@ def create_inference_task(
         raise HTTPException(status_code=404, detail="Model not found in the registry.")
     weight_path = (model.model_metadata or {}).get("weight_path")
     runtime = runtime_status()
+    adapter = (model.model_metadata or {}).get("adapter")
+    if adapter != "torchscript_2d":
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"Model '{model.name}' has no supported adapter. Register model metadata "
+                "with adapter='torchscript_2d' (a TorchScript segmentation module)."
+            ),
+        )
     if not weight_path or not Path(weight_path).is_file():
         raise HTTPException(
             status_code=409,
@@ -353,25 +362,40 @@ def create_inference_task(
                 "automatically."
             ),
         )
-    if not runtime["torch"] or not runtime["monai"]:
+    if settings.task_dispatcher == "local" and not runtime["torch"]:
         raise HTTPException(
             status_code=409,
-            detail=(
-                "MONAI runtime is not available in this API environment and generic inference is "
-                "not implemented. Use the optional torch-worker after a model-specific adapter is "
-                "registered; no fake segmentation will be produced."
-            ),
+            detail="Local inference dispatcher requires PyTorch in the API environment.",
         )
-    # Until a model-specific adapter is implemented and validated, do not create a
-    # task that could never succeed or produce an empty segmentation.
-    raise HTTPException(
-        status_code=409,
-        detail=(
-            "A model-specific MONAI adapter is not implemented in this release. "
-            "No inference task was created; register an adapter in the optional "
-            "torch-worker before submitting real inference."
-        ),
+    task = ImagingInferenceTask(
+        series_id=series.id,
+        model_id=model.id,
+        status=TaskStatus.QUEUED.value,
+        options=options,
+        created_by=user.id,
     )
+    db.add(task)
+    audit_service.record(
+        db,
+        action=AuditAction.IMAGING_INFERENCE_REQUESTED,
+        actor=user,
+        entity_type="imaging_inference_task",
+        entity_id=task.id,
+        detail={"series_id": series.id, "model_id": model.id, "adapter": adapter},
+        ip_address=ip_address,
+    )
+    db.commit()
+    db.refresh(task)
+    try:
+        from app.services.dispatch import get_dispatcher
+
+        get_dispatcher().dispatch_imaging(task.id)
+    except Exception as exc:
+        task.status = TaskStatus.FAILED.value
+        task.error_message = f"Inference dispatch failed: {exc}"
+        db.commit()
+        raise HTTPException(status_code=503, detail=task.error_message) from exc
+    return task
 
 
 def model_spec(model: ModelRegistry) -> ModelSpec:

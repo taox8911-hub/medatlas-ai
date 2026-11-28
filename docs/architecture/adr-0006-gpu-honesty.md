@@ -17,6 +17,8 @@ missing.
   - PyTorch installation and `torch.cuda.is_available()`;
   - OCR engine's actual device.
 - Report `ocr_engine_device` as the engine's real device.
+- Report the imaging runtime's PyTorch/CUDA status from the process that runs
+  inference (the Celery `imaging` worker), never from the CPU-only API image.
 - OCR engine health check attempts to load; failures are reported.
 - Requesting CUDA without `CUDAExecutionProvider` raises an explicit error.
 - CUDA Toolkit on the host is documented as different from the container runtime.

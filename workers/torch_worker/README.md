@@ -1,12 +1,16 @@
-# PyTorch / MONAI worker (not implemented)
+# PyTorch imaging worker
 
-This directory is reserved for the isolated PyTorch + MONAI inference worker.
-The container definition exists at
-`infrastructure/docker/Dockerfile.torch-worker` (profile `torch`), but:
+The optional `torch-worker` runs TorchScript segmentation tasks from the Celery
+`imaging` queue. It contains no model weights.
 
-- no medical imaging model weights are bundled or downloaded automatically;
-- no model-specific inference adapter is implemented;
-- the generic adapter raises an explicit error when prerequisites are missing.
+- Build/start explicitly with `docker compose --profile torch up -d torch-worker`.
+- Operator-supplied weights are mounted read-only from `./models` to `/app/models`.
+- A model must be registered with `metadata.adapter = "torchscript_2d"` and a
+  `weight_path` that exists inside the worker container.
+- Weights are never downloaded automatically.
+- The repository ships **no clinical model** and the synthetic model used in
+  tests is not a diagnostic device.
 
-Do not describe imaging segmentation as working until a real model adapter and
-weights are registered and tested. See `modules/medical_imaging/monai_adapter.py`.
+Model-specific 3D/label-map adapters are still future work. See
+`modules/medical_imaging/inference.py` and
+`docs/modules/medical-imaging.md`.

@@ -21,7 +21,7 @@ MedAtlas AI 是一个模块化、可独立部署、支持 NVIDIA GPU 加速的�
 - JSON / CSV 导出，包含引擎版本、坐标、置信度和修订历史；
 - GPU / CPU 能力检测：检测到 GPU 不等于 GPU 推理，实际设备如实报告。
 
-**交付状态（2026-11-28）**：Phase 0–4 已完成并通过测试；Phase 5 医学影像 MVP（DICOM 入库、Study/Series/Instance、预览、可选 Orthanc/OHIF、模型注册表）已接入，MONAI 真实推理仍受模型权重与适配器限制。详见 [PROJECT_STATUS.md](PROJECT_STATUS.md)。
+**交付状态（2026-11-28）**：Phase 0–5 已完成并通过测试。Phase 5 包含 DICOM 匿名化入库、Study/Series/Instance、预览、Orthanc/DICOMweb/OHIF、模型注册表与 TorchScript 异步分割推理（权重由使用者提供，未附带临床模型）。详见 [PROJECT_STATUS.md](PROJECT_STATUS.md)。
 
 ---
 
@@ -45,7 +45,8 @@ MedAtlas AI 是一个模块化、可独立部署、支持 NVIDIA GPU 加速的�
 | 体温单识别 | ✅ 已实现并通过测试 | 支持结构化图表与目标医院版式（7 天 × 6 时段、三纵轴、底部符号图例、血压行）；曲线/时间/血压已抽取，测量类型可人工确认；真实扫描泛化仍有限 |
 | DICOM 解析与脱敏 | ✅ 已实现并通过测试 | 匿名化入库、Study/Series/Instance API、像素预览、DICOM 下载 |
 | Orthanc 集成 | ✅ 已实现并通过本地验证 | Compose 部署 Orthanc 1.13 + DICOMweb；匿名 DICOM 上传/状态验证 |
-| MONAI 影像推理 / OHIF | 🟡 部分/契约 | OHIF 由 Orthanc 提供启动入口、DICOMweb 查询验证；MONAI 无权重、无通用适配器，推理按契约拒绝 |
+| TorchScript 影像推理 | ✅ 已实现并通过测试 | TorchScript 2D 适配器、Celery/local 异步任务、叠加图与 NPZ 掩膜；Docker torch-worker 的 CPU/CUDA 任务均已验证；测试使用合成模型，未附带临床权重 |
+| OHIF 查看器 | ⚠️ 部分验证 | 由 Orthanc OHIF 插件提供；DICOMweb 与启动 URL 已验证，交互加载因共享 Basic Auth 未自动化 |
 
 状态定义：✅ 已实现并通过测试；⚠️ 部分实现或未在目标环境验证；🟡 仅有接口/契约或算法原语；❌ 尚未实现。
 

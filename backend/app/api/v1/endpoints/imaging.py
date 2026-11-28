@@ -235,6 +235,48 @@ def list_inference(
     return [InferenceTaskOut.model_validate(task) for task in tasks]
 
 
+@router.get("/inference/{task_id}/overlay")
+def inference_overlay(
+    task_id: str,
+    _: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    from app.storage import get_storage
+
+    task = ImagingRepository(db).inference_task(task_id)
+    if task is None or not task.result or not task.result.get("overlay_key"):
+        raise HTTPException(status_code=404, detail="No inference overlay is available.")
+    try:
+        content = get_storage().get_bytes(task.result["overlay_key"])
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Stored overlay is unavailable.") from exc
+    return Response(
+        content=content, media_type="image/png", headers={"Cache-Control": "private, max-age=300"}
+    )
+
+
+@router.get("/inference/{task_id}/mask")
+def inference_mask(
+    task_id: str,
+    _: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    from app.storage import get_storage
+
+    task = ImagingRepository(db).inference_task(task_id)
+    if task is None or not task.result or not task.result.get("mask_key"):
+        raise HTTPException(status_code=404, detail="No inference mask is available.")
+    try:
+        content = get_storage().get_bytes(task.result["mask_key"])
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Stored mask is unavailable.") from exc
+    return Response(
+        content=content,
+        media_type="application/octet-stream",
+        headers={"Content-Disposition": f'attachment; filename="mask-{task_id}.npz"'},
+    )
+
+
 @router.get("/inference/{task_id}", response_model=InferenceTaskOut)
 def get_inference(
     task_id: str,

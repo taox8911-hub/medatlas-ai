@@ -61,6 +61,7 @@ class AuditAction(str, Enum):
     DICOM_UPLOADED = "dicom_uploaded"
     IMAGING_MODEL_REGISTERED = "imaging_model_registered"
     IMAGING_INFERENCE_REQUESTED = "imaging_inference_requested"
+    IMAGING_INFERENCE_FINISHED = "imaging_inference_finished"
     REVIEW_APPROVED = "review_approved"
     REVIEW_REJECTED = "review_rejected"
     FIELD_REVISED = "field_revised"

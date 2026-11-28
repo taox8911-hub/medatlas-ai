@@ -324,4 +324,18 @@ export const imagingApi = {
     const { data } = await apiClient.get<InferenceTask[]>("/imaging/inference");
     return data;
   },
+  inferenceOverlayPath: (taskId: string) => `/imaging/inference/${taskId}/overlay`,
+  downloadInferenceMask: async (taskId: string) => {
+    const response = await apiClient.get(`/imaging/inference/${taskId}/mask`, {
+      responseType: "blob",
+    });
+    const url = URL.createObjectURL(response.data as Blob);
+    const anchor = window.document.createElement("a");
+    anchor.href = url;
+    anchor.download = `mask-${taskId}.npz`;
+    window.document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  },
 };

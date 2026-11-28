@@ -1,8 +1,8 @@
 """Medical imaging module.
 
 Implemented: DICOM metadata reading, PHI anonymisation helpers, integrity
-checks and an Orthanc REST client.
-Not implemented: OHIF integration, DICOM web serving and MONAI inference.
+checks, an Orthanc REST client, PNG preview and a TorchScript 2D segmentation
+adapter. Clinical model weights are not bundled.
 """
 
 from modules.medical_imaging.dicom import (

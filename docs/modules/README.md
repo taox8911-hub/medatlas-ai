@@ -13,7 +13,7 @@ a quick reference for module boundaries.
 | Quality control | `modules/quality_control` | implemented_tested | checksums, page/export integrity |
 | ECG | `modules/medical_chart/ecg` | implemented_tested | Full image → 12-lead signal pipeline, API, workstation, JSON/CSV/NPZ; synthetic/clean scans; phone-photo accuracy unverified |
 | Temperature chart | `modules/medical_chart/temperature` | implemented_tested | Structured charts: grid/legend/curves/BP/corrections/merge; real scans unverified |
-| Medical imaging | `modules/medical_imaging` | implemented_tested | DICOM API, study management, preview, Orthanc/DICOMweb/OHIF; inference blocked |
+| Medical imaging | `modules/medical_imaging` | implemented_tested | DICOM API, study management, preview, Orthanc/DICOMweb/OHIF, TorchScript 2D inference; no clinical weights bundled |
 
 ## Status semantics
 

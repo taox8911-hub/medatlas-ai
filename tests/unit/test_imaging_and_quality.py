@@ -24,6 +24,11 @@ from modules.medical_imaging import (
     has_phi,
     read_dicom,
 )
+from modules.medical_imaging.inference import (
+    SeriesVolume,
+    load_series_volume,
+    run_torchscript_segmentation,
+)
 from modules.medical_imaging.monai_adapter import ModelSpec, run_segmentation
 from modules.quality_control import (
     sha256_bytes,
@@ -80,6 +85,22 @@ def test_dicom_anonymisation_removes_phi() -> None:
     assert dataset.PatientName == "ANONYMIZED"
     assert dataset.PatientID == "ANONYMIZED"
     assert dataset.StudyInstanceUID  # UIDs retained for study association
+
+
+def test_multiframe_dicom_rescale_applies_to_every_frame() -> None:
+    _, dataset = read_dicom(synthetic_dicom())
+    dataset.NumberOfFrames = 2
+    dataset.PixelData = b"\x00\x01" * 8
+    dataset.RescaleSlope = 2
+    dataset.RescaleIntercept = -10
+    buffer = BytesIO()
+    dataset.save_as(buffer, enforce_file_format=True)
+
+    volume = load_series_volume([{"id": "multiframe", "data": buffer.getvalue()}])
+    assert volume.array.shape == (2, 2, 2)
+    assert volume.instance_ids == ["multiframe", "multiframe"]
+    assert volume.array.max() == 502
+    assert volume.array.min() == 502
 
 
 def test_invalid_dicom_fails_loudly() -> None:
@@ -183,3 +204,54 @@ def test_quality_control_checks() -> None:
     ecg_report = verify_ecg_export(ecg_payload)
     assert ecg_report.ok is False
     assert any(issue.code == "empty_samples" for issue in ecg_report.issues)
+
+
+@pytest.mark.ocr
+def test_batched_inference_matches_single_slice(tmp_path) -> None:
+    import numpy as np
+    import torch
+
+    module = torch.nn.Sequential(torch.nn.Conv2d(1, 1, kernel_size=1), torch.nn.Sigmoid())
+    traced = torch.jit.trace(module, torch.zeros(1, 1, 8, 8))
+    model_path = tmp_path / "single_channel.pt"
+    traced.save(str(model_path))
+
+    rng = np.random.default_rng(7)
+    volume = SeriesVolume(
+        array=rng.random((3, 8, 8)).astype(np.float32),
+        instance_ids=["a", "b", "c"],
+    )
+    single = run_torchscript_segmentation(
+        volume, weight_path=str(model_path), input_size=(8, 8), batch_size=1, empty_cache=False
+    )
+    batched = run_torchscript_segmentation(
+        volume, weight_path=str(model_path), input_size=(8, 8), batch_size=3, empty_cache=False
+    )
+    assert single.mask.shape == (3, 8, 8)
+    assert np.array_equal(single.mask, batched.mask)
+    assert batched.metadata["batch_size"] == 3
+    # empty_cache is only ever reported for a CUDA run, never claimed on CPU.
+    assert batched.metadata["empty_cache"] is False
+
+
+@pytest.mark.ocr
+def test_multichannel_segmentation_output_is_rejected(tmp_path) -> None:
+    import numpy as np
+    import torch
+
+    module = torch.nn.Sequential(torch.nn.Conv2d(1, 2, kernel_size=1))
+    traced = torch.jit.trace(module, torch.zeros(1, 1, 8, 8))
+    model_path = tmp_path / "two_channel.pt"
+    traced.save(str(model_path))
+
+    volume = SeriesVolume(
+        array=np.zeros((1, 8, 8), dtype=np.float32),
+        instance_ids=["synthetic-instance"],
+    )
+    with pytest.raises(QualityInsufficientError, match="single-channel"):
+        run_torchscript_segmentation(
+            volume,
+            weight_path=str(model_path),
+            input_size=(8, 8),
+            apply_sigmoid=False,
+        )

@@ -187,7 +187,10 @@ from a consistent grid interval and are flagged `timestamp_inferred=true`.
 | GET | `/imaging/orthanc/status` | Optional Orthanc health/configuration |
 | GET/POST | `/imaging/models` | Model registry metadata (no automatic weights) |
 | GET | `/imaging/models/{id}/runtime` | torch/MONAI/weights availability |
-| POST/GET | `/imaging/inference` | Inference task contract; rejects missing weights/runtime |
+| POST/GET | `/imaging/inference` | Queue/list TorchScript inference tasks (weights required) |
+| GET | `/imaging/inference/{id}` | Task status, result metadata, error |
+| GET | `/imaging/inference/{id}/overlay` | PNG overlay of the middle slice |
+| GET | `/imaging/inference/{id}/mask` | NPZ mask stack download |
 
 DICOM ingestion removes patient/institution identifiers before storage and
 returns only a truncated patient hash. Image previews are rendered from real

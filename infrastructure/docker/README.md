@@ -4,7 +4,7 @@
 | --- | --- |
 | `Dockerfile.frontend` | multi-stage Vite build + nginx runtime |
 | `Dockerfile.ocr-worker-gpu` | CUDA 12.4 + onnxruntime-gpu OCR worker |
-| `Dockerfile.torch-worker` | optional PyTorch/MONAI worker (no weights, no inference implementation) |
+| `Dockerfile.torch-worker` | optional PyTorch worker for TorchScript imaging inference (no weights bundled) |
 | `nginx.conf` | SPA fallback + `/api` and `/health` reverse proxy |
 
 The API/CPU worker image is `backend/Dockerfile` (build context: repository root).

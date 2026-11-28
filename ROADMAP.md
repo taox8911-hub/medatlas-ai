@@ -8,8 +8,9 @@ Every phase ends with tests and a `PROJECT_STATUS.md` update.
 - [x] Phase 0: repository, licensing, architecture, environment docs
 - [x] Phase 1: FastAPI + React + database + auth + upload + queue abstraction + dashboard
 - [x] Phase 2 baseline: real OCR, PDF text layer, multi-page, blocks, review, export
-- [x] ECG/chart/imaging contracts and tested algorithm primitives
-- [ ] Docker stack verified end-to-end (blocked locally: Docker daemon not running)
+- [x] Phase 3–4: real ECG digitisation and temperature/vital-sign chart pipelines
+- [x] Phase 5: DICOM ingest, Orthanc/DICOMweb/OHIF, TorchScript 2D inference
+- [x] Docker CPU/GPU stack built and verified end-to-end
 
 ## v0.2 — Deployment hardening
 

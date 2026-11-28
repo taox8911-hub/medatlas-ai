@@ -100,12 +100,36 @@ All notable changes to this project are documented here. The format follows
 - Imaging workstation for DICOM upload, study/series/instance browsing, preview and
   model registry.
 
+### Added in Phase 5 follow-up (TorchScript segmentation)
+
+- Model-driven 2D slice inference adapter (`torchscript_2d`): operator-supplied
+  TorchScript weights, percentile normalization, configurable input size,
+  threshold/sigmoid, CUDA/CPU selection and a 256-slice guard.
+- Async execution through the local dispatcher or Celery `imaging` queue; result
+  metadata, stored overlay PNG and full NPZ mask stack; API endpoints for task
+  result, overlay and mask download.
+- Imaging workstation task list with polling, overlay preview and mask download;
+  model registration form for adapter/input-size/threshold metadata.
+- Conservative refactor so the torch worker only imports DB/storage/inference
+  modules (no FastAPI or OCR dependencies); `opencv-python-headless` added to the
+  optional torch-worker image.
+- Batched TorchScript inference (`MEDATLAS_GPU_BATCH_SIZE`, default 1) with
+  optional CUDA cache release (`MEDATLAS_GPU_EMPTY_CACHE`), tested against a
+  single-slice baseline.
+- Torch worker health task (`medatlas.torch.health`) so system status reports the
+  actual imaging runtime instead of the API's CPU-only torch state.
+- End-to-end test with a synthetic traced module: queue → succeed → overlay →
+  mask. This is a test fixture, not a clinical model.
+- Docker `torch` profile verified end-to-end with Celery, PostgreSQL and MinIO:
+  CPU and CUDA tasks succeeded (`device=cuda` on a GTX 1060), overlay PNG and NPZ
+  mask served through the API.
+
 ### Known limitations
 
 - Temperature charts and ECG are validated on synthetic/structured images; real
   scans and phone photos are not accuracy-validated.
-- Medical-imaging image pipelines are not implemented and no model weights are
-  bundled.
+- No clinical imaging weights are bundled. The implemented adapter is
+  TorchScript 2D and has not been validated on a public clinical dataset.
 - Table extraction and field extraction are partial.
 - GPU and CPU Docker stacks were built and started locally; GitHub Actions image
   builds still need to run on the pushed repository.

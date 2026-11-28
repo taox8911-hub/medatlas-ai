@@ -23,6 +23,8 @@ x-backend-env: &backend-env
   MEDATLAS_ORTHANC_USERNAME: ${MEDATLAS_ORTHANC_USERNAME:-orthanc}
   MEDATLAS_ORTHANC_PASSWORD: ${MEDATLAS_ORTHANC_PASSWORD:-orthanc}
   MEDATLAS_OHIF_BASE_URL: ${MEDATLAS_OHIF_BASE_URL:-http://localhost:8042/ohif}
+  MEDATLAS_GPU_BATCH_SIZE: ${MEDATLAS_GPU_BATCH_SIZE:-1}
+  MEDATLAS_GPU_EMPTY_CACHE: ${MEDATLAS_GPU_EMPTY_CACHE:-true}
 
 services:
   postgres:
@@ -183,8 +185,9 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-  # Optional PyTorch/MONAI worker. It contains no model weights and no
-  # implemented imaging inference; enable explicitly with --profile torch.
+  # Optional PyTorch worker for TorchScript segmentation inference. It contains
+  # no model weights; operator-supplied weights are mounted read-only. Enable
+  # explicitly with --profile torch.
   torch-worker:
     profiles: ["torch"]
     build:

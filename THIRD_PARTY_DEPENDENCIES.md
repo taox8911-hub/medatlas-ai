@@ -27,7 +27,7 @@ team before distribution or commercial use.
 | pypdfium2 | 5.15.2 | BSD-3-Clause OR Apache-2.0 | PDF rendering/text; PDFium is BSD-3-Clause |
 | rapidocr-onnxruntime | 1.4.4 | Apache-2.0 | PP-OCRv4 ONNX weights bundled |
 | onnxruntime | 1.23.2 | MIT | CPU build |
-| numpy | 2.2.6 | BSD-3-Clause | |
+| numpy | 2.2.6 (1.26.4 in torch-worker for MONAI 1.4) | BSD-3-Clause | |
 | pillow | 12.3.0 | HPND | Historical Permission Notice and Disclaimer |
 | pydicom | 3.0.2 | MIT | |
 | scipy | 1.15.3 | BSD-3-Clause | |

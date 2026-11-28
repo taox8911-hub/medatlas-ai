@@ -1,7 +1,9 @@
-"""MONAI inference adapter contract.
+"""Generic MONAI adapter contract (legacy).
 
-No model weights are bundled or downloaded automatically.  Inference fails with
-an explicit reason when PyTorch/MONAI or the requested weight file is absent.
+No model weights are bundled or downloaded automatically. The supported
+inference path in this release is the model-specific ``torchscript_2d`` adapter
+in :mod:`modules.medical_imaging.inference`; this generic MONAI entry point still
+fails explicitly rather than pretending to run a model.
 """
 
 from __future__ import annotations

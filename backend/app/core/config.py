@@ -73,6 +73,12 @@ class Settings(BaseSettings):
     # --- models / gpu ----------------------------------------------------
     models_dir: str = "./models"
     gpu_enabled: bool = True
+    # Slices per forward pass. 1 is the safe default for 6 GB cards such as the
+    # GTX 1060; raise it only after watching peak memory on the target GPU.
+    gpu_batch_size: int = 1
+    # Release cached CUDA blocks after each batch so a long series run does not
+    # grow the reserved pool. Costs time; disable for throughput benchmarks.
+    gpu_empty_cache: bool = True
 
     # --- medical imaging -------------------------------------------------
     orthanc_enabled: bool = False
@@ -90,6 +96,13 @@ class Settings(BaseSettings):
     @classmethod
     def _lower_environment(cls, value: str) -> str:
         return str(value).lower()
+
+    @field_validator("gpu_batch_size")
+    @classmethod
+    def _positive_gpu_batch_size(cls, value: int) -> int:
+        if value < 1:
+            raise ValueError("MEDATLAS_GPU_BATCH_SIZE must be >= 1.")
+        return value
 
     @field_validator("database_url")
     @classmethod
