@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from modules.common import ModuleNotImplementedError, Provenance
+from modules.common import Provenance
 
 
 @dataclass
@@ -16,11 +16,13 @@ class ECGLead:
     amplitude_unit: str = "mV"
     time_unit: str = "s"
     time_start_s: float = 0.0
+    raw_samples_mv: list[float] = field(default_factory=list)
     source_region: dict[str, Any] = field(default_factory=dict)
     quality: dict[str, Any] = field(default_factory=dict)
+    processing: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        payload = {
             "lead": self.lead_name,
             "samples": self.samples_mv,
             "sampling_rate": self.sampling_rate,
@@ -29,7 +31,11 @@ class ECGLead:
             "time_start_s": self.time_start_s,
             "source_region": self.source_region,
             "quality": self.quality,
+            "processing": self.processing,
         }
+        if self.raw_samples_mv:
+            payload["raw_samples"] = self.raw_samples_mv
+        return payload
 
 
 @dataclass
@@ -39,6 +45,8 @@ class ECGMeasurements:
     r_peaks_s: list[float] = field(default_factory=list)
     heart_rate_variability_sdnn_ms: float | None = None
     algorithm: str = "scipy_find_peaks_v1"
+    lead_name: str | None = None
+    parameters: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -47,6 +55,8 @@ class ECGMeasurements:
             "r_peaks_s": self.r_peaks_s,
             "heart_rate_variability_sdnn_ms": self.heart_rate_variability_sdnn_ms,
             "algorithm": self.algorithm,
+            "lead_name": self.lead_name,
+            "parameters": self.parameters,
         }
 
 
@@ -78,22 +88,27 @@ class ECGRecord:
         }
 
 
-def analyze_ecg_document(*_args: Any, **_kwargs: Any) -> ECGRecord:
-    """Contract for the full image -> ECG pipeline.
+def analyze_ecg_document(
+    image_bytes: bytes,
+    *,
+    source_document_id: str,
+    page_number: int = 1,
+    options: Any = None,
+    ocr_engine: Any = None,
+) -> ECGRecord:
+    """Run the ECG image pipeline. See ``pipeline.analyze_ecg_image``."""
+    from modules.medical_chart.ecg.pipeline import analyze_ecg_image
 
-    Lead segmentation and trace extraction from arbitrary ECG photos are not
-    implemented in this release.  Calling this function fails explicitly rather
-    than returning an empty or simulated waveform.
-    """
-    raise ModuleNotImplementedError(
-        "ECG image pipeline (perspective correction, grid calibration, lead "
-        "segmentation and trace extraction) is not implemented in this release. "
-        "Calibration, digitisation and R-peak primitives are available and "
-        "unit-tested, but the end-to-end image analysis is pending."
+    return analyze_ecg_image(
+        image_bytes,
+        source_document_id=source_document_id,
+        page_number=page_number,
+        options=options,
+        ocr_engine=ocr_engine,
     )
 
 
 CLINICAL_DISCLAIMER = (
     "ECG measurements are research outputs and must be reviewed by a qualified "
-    "clinician. They are not a diagnosis or a medical device output."
+    "clinician. They are not a clinical diagnosis or a medical device output."
 )

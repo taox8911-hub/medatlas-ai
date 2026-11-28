@@ -33,8 +33,9 @@ docker compose -f docker-compose.yml -f docker-compose.cpu.yml up -d --build
 ```
 
 Services: `postgres`, `redis`, `minio`, `api`, `ocr-worker`, `ecg-worker`,
-`chart-worker`, `frontend`. The ECG/chart workers are wired but their pipelines
-are not implemented; no API task is produced for them.
+`chart-worker`, `frontend`. The ECG worker implements the Phase 3 digitisation
+pipeline; the chart worker is wired but temperature-chart recognition is not
+implemented and no task is produced by the API.
 
 Optional profiles:
 

@@ -52,10 +52,11 @@ def ocr_worker_health() -> dict:
 
 
 @celery_app.task(name="medatlas.ecg")
-def run_ecg_task(task_id: str) -> dict:  # pragma: no cover - not implemented
-    raise NotImplementedError(
-        "ECG image pipeline is not implemented in this release; refusing to create a fake result."
-    )
+def run_ecg_task(record_id: str) -> dict:
+    from app.services.ecg_service import execute_ecg_record
+
+    execute_ecg_record(record_id)
+    return {"record_id": record_id}
 
 
 @celery_app.task(name="medatlas.chart")

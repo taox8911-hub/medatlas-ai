@@ -128,6 +128,34 @@ Revision request:
 }
 ```
 
+### ECG
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| POST | `/documents/{id}/ecg` | Queue ECG digitisation for a page |
+| GET | `/documents/{id}/ecg` | ECG records for the document |
+| GET | `/ecg?status=` | All ECG records |
+| GET | `/ecg/{record_id}` | Full report with leads and samples |
+| GET | `/ecg/{record_id}/export?format=json|csv|npz` | Export with calibration/provenance |
+
+Request:
+
+```json
+{
+  "page_number": 1,
+  "paper_speed_mm_s": 25,
+  "gain_mm_mv": 10,
+  "small_grid_px": null,
+  "allow_uncorrected": true
+}
+```
+
+Paper speed and gain must be confirmed by the user or parsed from printed
+metadata; the worker fails with an explicit message instead of guessing. The
+report includes per-lead `samples` (mV, resampled), `raw_samples`, sampling rate,
+source bbox, quality, calibration, R peaks, RR intervals, heart rate and
+algorithm version.
+
 ### Dashboard / system
 
 | Method | Path | Notes |

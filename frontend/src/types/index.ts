@@ -228,6 +228,8 @@ export interface DashboardStats {
   documents_by_status: Record<string, number>;
   ocr_tasks_total: number;
   ocr_tasks_by_status: Record<string, number>;
+  ecg_records_total: number;
+  ecg_records_by_status: Record<string, number>;
   review_pending: number;
   review_approved: number;
   review_rejected: number;
@@ -277,4 +279,99 @@ export interface SystemInfo {
 export interface Paginated<T> {
   items: T[];
   total: number;
+}
+
+export interface ECGLead {
+  lead: string;
+  samples: number[];
+  raw_samples?: number[];
+  sampling_rate: number;
+  amplitude_unit: "mV";
+  time_unit: "s";
+  time_start_s: number;
+  source_region: {
+    bbox: number[];
+    page_number: number;
+    label: Record<string, unknown>;
+  };
+  quality: Record<string, unknown> & {
+    coverage?: number;
+    score?: number;
+    label_confidence?: number;
+    label_inferred?: boolean;
+    reasons?: string[];
+  };
+  processing: {
+    filter?: Record<string, unknown> | null;
+    sampling_rate_hz?: number;
+    resampled_from_hz?: number;
+  };
+}
+
+export interface ECGMeasurements {
+  rr_intervals_s: number[];
+  heart_rate_bpm: number | null;
+  r_peaks_s: number[];
+  heart_rate_variability_sdnn_ms: number | null;
+  algorithm: string;
+  lead_name: string | null;
+  parameters: Record<string, unknown>;
+}
+
+export interface ECGReport {
+  id: string;
+  source_document_id: string;
+  image_quality: {
+    score: number;
+    blur_variance: number;
+    contrast_p95_p5: number;
+    trace_coverage: number;
+    issues: string[];
+  };
+  calibration: {
+    small_grid_px: number;
+    large_grid_px: number;
+    paper_speed_mm_s: number;
+    gain_mm_mv: number;
+    seconds_per_pixel: number;
+    mv_per_pixel: number;
+    method: string;
+    confidence: number;
+  };
+  paper_speed: number;
+  gain: number;
+  leads: ECGLead[];
+  measurements: ECGMeasurements;
+  processing_metadata: {
+    algorithm: string;
+    warnings: string[];
+    layout: Record<string, unknown>;
+    labels: { method: string; recognised: string[]; raw: string[] };
+    perspective: Record<string, unknown>;
+    grid: Record<string, unknown>;
+    ocr_heart_rate_bpm: number | null;
+    disclaimer: string;
+  };
+  provenance: Record<string, unknown>;
+}
+
+export interface ECGRecordSummary {
+  id: string;
+  document_id: string;
+  page_number: number;
+  status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+  options: Record<string, unknown>;
+  leads_count: number;
+  heart_rate_bpm: number | null;
+  engine: string;
+  algorithm_version: string | null;
+  error_message: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ECGRecordDetail extends ECGRecordSummary {
+  report: ECGReport | null;
 }

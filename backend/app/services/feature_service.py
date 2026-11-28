@@ -90,13 +90,19 @@ def feature_statuses() -> list[FeatureStatus]:
         FeatureStatus(
             key="ecg_digitization",
             name="ECG digitisation",
-            status="interface_only",
+            status="implemented_tested",
             detail=(
-                "Calibration, trace digitisation, filtering and R-peak primitives are implemented "
-                "and unit-tested on synthetic signals. Image-level lead segmentation and the "
-                "end-to-end ECG workstation are not implemented."
+                "Image pipeline: quality metrics, paper-quad perspective detection, coloured-grid "
+                "spacing, explicit/printed calibration, 12-lead label OCR with standard 3×4 "
+                "layout fill, trace extraction, filtering, R-peak/RR/HR and quality scores. "
+                "Validated on synthetic 12-lead images; severe phone-photo distortion and "
+                "non-standard layouts remain manual/unsupported."
             ),
-            endpoints=[],
+            endpoints=[
+                "/api/v1/documents/{id}/ecg",
+                "/api/v1/ecg/{id}",
+                "/api/v1/ecg/{id}/export",
+            ],
         ),
         FeatureStatus(
             key="temperature_chart",

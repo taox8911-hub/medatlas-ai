@@ -33,7 +33,22 @@ All notable changes to this project are documented here. The format follows
   Orthanc client.
 - Docker CPU/GPU compose topology, worker images, nginx frontend image and
   environment detection scripts.
-- Initial Alembic migration, 54 backend tests and 7 frontend tests.
+- Initial Alembic migration, 60 backend tests and 7 frontend tests.
+
+### Added in ECG Phase 3
+
+- End-to-end ECG image pipeline: quality metrics, paper-quad perspective
+  detection, colour-grid spacing, explicit/printed calibration, lead-label OCR
+  with 3×4 layout fill, per-lead trace extraction, resampling, filtering,
+  R-peak/RR/heart-rate measurement and quality scores.
+- ECG database model, Alembic migration, Celery/local task dispatch, API
+  endpoints and JSON/CSV/NPZ export.
+- ECG workstation: upload/select document, calibration form, polling, original
+  image vs ECharts waveform, R markers, lead quality table and export.
+- Synthetic 12-lead fixture and tests; Docker Celery ECG worker verified
+  (12 leads, 75 bpm synthetic, CPU).
+- Fixed worker containers to execute their Celery command instead of starting a
+  second API server via the shared entrypoint.
 
 ### Verified
 
@@ -46,8 +61,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Known limitations
 
-- ECG/temperature/imaging image pipelines are not implemented.
+- Temperature-chart and medical-imaging image pipelines are not implemented.
+- ECG is validated on synthetic/clean scans; phone-photo distortion and
+  non-standard layouts are not accuracy-validated.
 - Table extraction and field extraction are partial.
-- Docker images and distributed integrations were not built in the verified
-  environment.
-- GPU OCR was detected but not executed (onnxruntime-gpu not installed).
+- GPU and CPU Docker stacks were built and started locally; GitHub Actions image
+  builds still need to run on the pushed repository.

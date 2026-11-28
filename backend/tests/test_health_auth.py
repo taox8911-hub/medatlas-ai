@@ -63,7 +63,8 @@ def test_system_info_is_honest_about_features(
     assert response.status_code == 200, response.text
     body = response.json()
     features = {feature["key"]: feature for feature in body["features"]}
-    assert features["ecg_digitization"]["status"] == "interface_only"
+    assert features["ecg_digitization"]["status"] == "implemented_tested"
+    assert features["ecg_digitization"]["endpoints"]
     assert features["monai"]["status"] == "not_implemented"
     assert features["ocr_pdf_text"]["status"] == "implemented_tested"
     assert "gpus" in body["gpu"]

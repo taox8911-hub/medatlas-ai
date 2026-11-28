@@ -11,7 +11,7 @@ a quick reference for module boundaries.
 | Common | `modules/common` | implemented_tested | errors, provenance, text, geometry |
 | Medical data | `modules/medical_data` | implemented_tested | source refs + append-only revisions |
 | Quality control | `modules/quality_control` | implemented_tested | checksums, page/export integrity |
-| ECG | `modules/medical_chart/ecg` | interface_only | calibration/signal/R-peak primitives tested; image pipeline missing |
+| ECG | `modules/medical_chart/ecg` | implemented_tested | Full image → 12-lead signal pipeline, API, workstation, JSON/CSV/NPZ; synthetic/clean scans; phone-photo accuracy unverified |
 | Temperature chart | `modules/medical_chart/temperature` | interface_only | axis helper only |
 | Medical imaging | `modules/medical_imaging` | partial | DICOM + Orthanc client; no API/viewer/inference |
 

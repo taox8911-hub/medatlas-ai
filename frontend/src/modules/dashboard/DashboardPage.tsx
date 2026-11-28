@@ -86,6 +86,11 @@ export function DashboardPage() {
           value={stats.review_pending}
           hint={`已通过 ${stats.review_approved} · 已驳回 ${stats.review_rejected}`}
         />
+        <StatCard
+          label="ECG 记录"
+          value={stats.ecg_records_total}
+          hint={`成功 ${stats.ecg_records_by_status?.succeeded ?? 0} · 失败 ${stats.ecg_records_by_status?.failed ?? 0}`}
+        />
         <StatCard label="患者档案" value={stats.patients_total} hint="伪匿名患者编号" />
       </div>
 

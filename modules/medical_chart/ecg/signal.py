@@ -142,7 +142,7 @@ def estimate_quality(
     if samples.size < 2:
         return {"score": 0.0, "reasons": ["signal too short"]}
     amplitude = float(np.percentile(samples, 95) - np.percentile(samples, 5))
-    noise = float(np.std(np.diff(samples))) / np.sqrt(2.0)
+    noise = float(np.std(np.diff(samples)) / np.sqrt(2.0))
     ratio = amplitude / (noise + 1e-9)
     score = float(np.clip(ratio / 30.0, 0.0, 1.0))
     reasons: list[str] = []

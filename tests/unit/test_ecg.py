@@ -2,11 +2,19 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from fixtures.ecg_synthetic import build_synthetic_ecg
 
+from modules.common import QualityInsufficientError
 from modules.medical_chart.ecg.calibration import (
     CalibrationError,
     GridCalibration,
     calibrate_from_grid_spacing,
+)
+from modules.medical_chart.ecg.pipeline import (
+    ECGAnalysisOptions,
+    analyze_ecg_image,
+    detect_grid,
+    parse_calibration_text,
 )
 from modules.medical_chart.ecg.signal import (
     SignalError,
@@ -116,3 +124,89 @@ def test_resample_changes_rate_and_length() -> None:
     resampled, rate = resample_signal(samples, 1000.0, 500.0)
     assert rate == 500.0
     assert len(resampled) == pytest.approx(500, abs=2)
+
+
+def test_grid_detection_and_calibration_text_parsing() -> None:
+    fixture = build_synthetic_ecg()
+    import cv2
+
+    image = cv2.imdecode(np.frombuffer(fixture.png, dtype=np.uint8), cv2.IMREAD_COLOR)
+    grid = detect_grid(image)
+    assert grid.small_grid_px == pytest.approx(fixture.small_grid_px, abs=0.6)
+    assert grid.confidence >= 0.5
+    assert parse_calibration_text("Paper 25 mm/s, gain 10 mm/mV") == (25.0, 10.0)
+    assert parse_calibration_text("no calibration text") == (None, None)
+
+
+@pytest.mark.ocr
+def test_end_to_end_synthetic_ecg_digitization() -> None:
+    from modules.ocr.engines import create_engine
+
+    fixture = build_synthetic_ecg(heart_rate_bpm=75.0)
+    record = analyze_ecg_image(
+        fixture.png,
+        source_document_id="synthetic-ecg",
+        options=ECGAnalysisOptions(paper_speed_mm_s=25.0, gain_mm_mv=10.0),
+        ocr_engine=create_engine("rapidocr", "cpu"),
+    )
+    assert len(record.leads) == 12
+    assert {lead.lead_name for lead in record.leads} == {
+        "I",
+        "II",
+        "III",
+        "aVR",
+        "aVL",
+        "aVF",
+        "V1",
+        "V2",
+        "V3",
+        "V4",
+        "V5",
+        "V6",
+    }
+    assert record.paper_speed_mm_s == 25.0
+    assert record.gain_mm_mv == 10.0
+    assert record.calibration["small_grid_px"] == pytest.approx(8.0, abs=0.6)
+    assert record.calibration["confidence"] > 0.5
+    assert record.measurements.heart_rate_bpm == pytest.approx(75.0, abs=4.0)
+    assert record.measurements.r_peaks_s
+    assert record.measurements.lead_name == "II"
+    assert record.processing_metadata["grid"]["method"].startswith("colour_projection")
+
+    for lead in record.leads:
+        assert len(lead.samples_mv) > 500
+        assert lead.sampling_rate == pytest.approx(500.0)
+        assert lead.amplitude_unit == "mV"
+        assert lead.time_unit == "s"
+        assert lead.raw_samples_mv
+        assert 0.5 <= lead.quality["coverage"] <= 1.0
+        assert lead.source_region["bbox"][2] <= fixture.width
+        assert lead.source_region["bbox"][3] <= fixture.height
+
+    lead_two = next(lead for lead in record.leads if lead.lead_name == "II")
+    amplitude = max(lead_two.samples_mv) - min(lead_two.samples_mv)
+    assert amplitude > 0.8  # 1.05 mV R wave with S wave, after filtering
+
+    warnings = record.processing_metadata["warnings"]
+    assert any("assigned by standard" in warning for warning in warnings)
+    assert record.provenance.algorithm == "ecg_image_pipeline_v1"
+
+
+@pytest.mark.ocr
+def test_ecg_pipeline_requires_confirmed_calibration() -> None:
+    from modules.ocr.engines import create_engine
+
+    fixture = build_synthetic_ecg()
+    with pytest.raises(QualityInsufficientError) as excinfo:
+        analyze_ecg_image(
+            fixture.png,
+            source_document_id="synthetic-ecg",
+            options=ECGAnalysisOptions(),
+            ocr_engine=create_engine("rapidocr", "cpu"),
+        )
+    assert "Paper speed and gain" in str(excinfo.value)
+
+
+def test_ecg_rejects_non_image_bytes() -> None:
+    with pytest.raises(QualityInsufficientError):
+        analyze_ecg_image(b"not an image", source_document_id="x")

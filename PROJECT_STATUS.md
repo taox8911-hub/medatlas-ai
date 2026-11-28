@@ -2,7 +2,7 @@
 
 **Version:** 0.1.0
 **Updated:** 2026-11-28
-**Milestone:** Phase 0 + Phase 1 + Phase 2 OCR closed loop; Phase 3鈥? contracts only
+**Milestone:** Phase 0–2 OCR closed loop + Phase 3 ECG MVP; Phase 4–5 pending
 
 This file is the authoritative status list. A feature is only marked
 `implemented_tested` when a real implementation exists and automated tests
@@ -46,7 +46,7 @@ verify its business output. "Interface exists" is never reported as complete.
 | --- | --- | --- |
 | Image OCR (PNG/JPEG/TIFF/BMP) | `implemented_tested` | `test_image_ocr_runs_real_model` runs PP-OCRv4 ONNX on a synthetic image (`@pytest.mark.ocr`) |
 | GPU OCR | `implemented_tested` | Docker GPU worker: ONNX Runtime session providers `CUDAExecutionProvider`; image OCR 8/8 lines, mean confidence 0.955; audit `device=cuda` |
-| PDF text-layer extraction | `implemented_tested` | PDFium char boxes 鈫?lines 鈫?bbox; digital pages skip OCR |
+| PDF text-layer extraction | `implemented_tested` | PDFium char boxes → lines → bbox; digital pages skip OCR |
 | Multi-page PDF / multi-frame TIFF | `implemented_tested` | `test_pdf_pages_and_text_layer`, `test_multipage_tiff_is_preserved` |
 | Page preview images | `implemented_tested` | Rendered to PNG, served with authentication |
 | Structured OCR blocks + provenance | `implemented_tested` | Original/normalized text, page, bbox, confidence, source region, method, engine version |
@@ -62,14 +62,15 @@ verify its business output. "Interface exists" is never reported as complete.
 | Capability | Status | Evidence / limitation |
 | --- | --- | --- |
 | Grid calibration math | `implemented_tested` | 25/50 mm/s, 10 mm/mV, confidences, invalid input rejection |
-| Pixel trace 鈫?time/mV | `implemented_tested` | Column median mask, interpolation, coverage guard |
+| Image quality & perspective correction | `implemented_tested` | Blur/contrast metrics, paper-quad detection/warp, full-frame scans; phone photos not accuracy-validated |
+| Grid detection & calibration | `implemented_tested` | Colour-mask projection spacing; explicit or printed speed/gain; fails when unconfirmed |
+| Pixel trace → time/mV | `implemented_tested` | Dark-trace column extraction, gap interpolation, coverage guard |
 | Filtering / baseline / quality | `implemented_tested` | Zero-phase band-pass, 50 Hz notch, median baseline, quality score |
-| R peak / RR / HR | `implemented_tested` | Synthetic 75 bpm signal, target within 4 bpm; no real ECG accuracy claim |
-| Image quality assessment / perspective correction | `not_implemented` | Planned |
-| Grid detection & auto calibration | `not_implemented` | Planned |
-| 12-lead segmentation / lead labels | `not_implemented` | Must return unknown when unavailable; not built |
-| Waveform extraction & artifact handling | `not_implemented` | Planned |
-| ECG workstation / export formats | `interface_only` | Data contract only; no waveform rendering or WFDB/NPZ export |
+| R peak / RR / HR | `implemented_tested` | Synthetic 75 bpm signal within 4 bpm; no real ECG accuracy claim |
+| 12-lead segmentation / labels | `implemented_tested` | OCR anchors + standard 3×4 layout fill; inferred labels flagged; non-standard layouts unsupported |
+| Waveform extraction & artifact handling | `implemented_tested` | Clean synthetic scans; overlapping leads/annotations not fully handled |
+| ECG API / workstation / export | `implemented_tested` | Celery task, DB record, ECharts workstation, JSON/CSV/NPZ; WFDB pending |
+| Phone-photo robustness / clinical accuracy | `not_implemented` | No real-photo validation or clinical accuracy claim |
 
 ## Temperature / vital-sign charts
 
@@ -87,9 +88,9 @@ verify its business output. "Interface exists" is never reported as complete.
 | DICOM PHI replacement | `implemented_tested` | Replaces patient/institution tags; **not** validated against PS3.15 full profile |
 | DICOM upload API / Study-Series-Instance persistence | `not_implemented` | Planned Phase 5 |
 | Orthanc REST client | `partial` | Health/upload/query methods; mock-tested; not deployed |
-| OHIF Viewer | `not_implemented` | 鈥?|
+| OHIF Viewer | `not_implemented` | —|
 | MONAI inference | `not_implemented` | Adapter contract only; no torch/MONAI in verified env, no weights |
-| Segmentation visualization | `not_implemented` | 鈥?|
+| Segmentation visualization | `not_implemented` | —|
 
 ## Frontend
 
@@ -102,7 +103,7 @@ verify its business output. "Interface exists" is never reported as complete.
 | Review workstation | `implemented_tested` | Browser approval verified; list/API tests |
 | Patient management | `implemented_tested` | Create/list; UI built and type-checked |
 | System status page | `implemented_tested` | Real GPU/OCR/feature status |
-| ECG / temperature / imaging pages | `interface_only` | Honest unavailable states, no fake waveforms or images |
+| ECG / temperature / imaging pages | `partial` | ECG workstation implemented; temperature/imaging remain honest unavailable states |
 | i18n | `partial` | Chinese-first; shell/common strings have EN dictionary; pages not fully translated |
 | E2E browser automation (Playwright) | `not_implemented` | Manual browser verification only; automated browser CI pending |
 
@@ -130,7 +131,7 @@ verify its business output. "Interface exists" is never reported as complete.
 
 ```text
 python -m pytest -q
-54 passed
+60 passed
 
 cd frontend
 npm test          -> 7 passed (2 files)
@@ -139,7 +140,7 @@ npm run lint      -> passed
 npm run build     -> passed (dist generated)
 ruff check        -> passed
 ruff format --check -> passed
-mypy backend/app  -> passed (54 files)
+mypy backend/app  -> passed (58 files)
 docker compose config -> valid (CPU and GPU override combinations)
 docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build -> started
 scripts/smoke_test.py -> all checks passed against a live API
@@ -148,13 +149,19 @@ Docker GPU OCR (Celery worker, MinIO, PostgreSQL):
   session providers -> CUDAExecutionProvider
   image OCR         -> succeeded, 8/8 lines, mean confidence 0.955
   audit device      -> cuda
+
+Docker ECG (Celery ecg-worker):
+  12-lead synthetic image -> succeeded in ~4 s (CPU)
+  report -> 12 leads, 75 bpm, 8 px small grid, JSON/CSV/NPZ export
 ```
 
 Browser verification (manual, in-app Chromium): login as admin → dashboard →
 upload synthetic PDF/image with auto-OCR → workspace with page image and bbox
 overlay → candidate fields → select block → append revision → approve review.
-The Docker-hosted frontend was also verified showing "OCR 实际设备：cuda". No
-console errors; no synthetic results were used as production output.
+The ECG workstation was also opened with a deep link and rendered the 12-lead
+report, waveform chart and measurements. The Docker-hosted frontend showed
+"OCR 实际设备：cuda". Application flows worked; Ant Design 6 deprecation
+warnings remain in the console and do not affect behavior.
 
 Automated browser E2E (Playwright) is still not implemented.
 
@@ -167,7 +174,10 @@ Automated browser E2E (Playwright) is still not implemented.
 5. PDF pages with non-zero rotation skip the text layer and fall back to OCR.
 6. GPU OCR was verified on GTX 1060 with CUDA 12.4/cuDNN 9; other GPU/driver combinations still need validation.
 7. DICOM de-identification is a helper, not a validated PS3.15 profile.
-8. No ECG/temperature/imaging image pipeline, no model weights.
+8. ECG is validated on synthetic/clean 12-lead scans only; real phone-photo
+   distortion, non-colour grids and non-standard layouts are not accuracy-validated.
+   Temperature-chart and medical-imaging image pipelines remain unimplemented,
+   and no imaging model weights are bundled.
 9. No full i18n coverage and no browser-driven E2E test yet.
 10. Python direct dependencies are pinned exactly; a hash-locked transitive lockfile
     (pip-compile/uv lock) is not yet provided. The frontend uses a committed
@@ -175,7 +185,8 @@ Automated browser E2E (Playwright) is still not implemented.
 
 ## Next milestone
 
-1. Add Playwright tests for login → upload → OCR → review → export against the Docker stack.
+1. Add Playwright tests for login → upload → OCR → review → export and the ECG workstation against the Docker stack.
 2. Improve table extraction (border detection, merged cells, multi-page tables) with a public dataset.
-3. Implement ECG image pipeline incrementally: quality/perspective → grid calibration → lead segmentation → trace extraction, with licensed test data.
-4. Add DICOM upload/Study API and Orthanc integration behind a feature flag; integrate OHIF.
+3. Extend ECG with real licensed image evaluation, phone-photo robustness, rhythm strips, manual lead editing and WFDB export.
+4. Phase 4: temperature/vital-sign chart layout, legend, measurement-type and curve extraction.
+5. Phase 5: DICOM upload/Study API, Orthanc integration behind a feature flag, OHIF and MONAI inference.

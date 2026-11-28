@@ -253,6 +253,38 @@ class ReviewCreate(BaseModel):
 
 
 # --------------------------------------------------------------------------
+# ECG
+# --------------------------------------------------------------------------
+class ECGProcessRequest(BaseModel):
+    page_number: int = Field(default=1, ge=1)
+    paper_speed_mm_s: float | None = Field(default=None, ge=1, le=100)
+    gain_mm_mv: float | None = Field(default=None, ge=1, le=100)
+    small_grid_px: float | None = Field(default=None, ge=1, le=50)
+    allow_uncorrected: bool = True
+
+
+class ECGRecordOut(ORMModel):
+    id: str
+    document_id: str
+    page_number: int
+    status: str
+    options: dict[str, Any]
+    leads_count: int
+    heart_rate_bpm: float | None
+    engine: str
+    algorithm_version: str | None
+    error_message: str | None
+    started_at: datetime | None
+    finished_at: datetime | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class ECGRecordDetail(ECGRecordOut):
+    report: dict[str, Any] | None = None
+
+
+# --------------------------------------------------------------------------
 # dashboard / system
 # --------------------------------------------------------------------------
 class DashboardStats(BaseModel):
@@ -260,6 +292,8 @@ class DashboardStats(BaseModel):
     documents_by_status: dict[str, int]
     ocr_tasks_total: int
     ocr_tasks_by_status: dict[str, int]
+    ecg_records_total: int = 0
+    ecg_records_by_status: dict[str, int] = {}
     review_pending: int
     review_approved: int
     review_rejected: int

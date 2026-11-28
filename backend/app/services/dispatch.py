@@ -14,9 +14,11 @@ logger = get_logger(__name__)
 class TaskDispatcher(Protocol):
     def dispatch_ocr(self, task_id: str) -> str | None: ...
 
+    def dispatch_ecg(self, record_id: str) -> str | None: ...
+
 
 class LocalDispatcher:
-    """Run OCR in a background thread inside the API process.
+    """Run OCR and ECG jobs in a background thread inside the API process.
 
     Intended for development and tests only; production compose files use the
     Celery dispatcher so that inference runs in isolated worker containers.
@@ -24,7 +26,7 @@ class LocalDispatcher:
 
     def __init__(self) -> None:
         self._executor = ThreadPoolExecutor(
-            max_workers=settings.local_worker_threads, thread_name_prefix="ocr-local"
+            max_workers=settings.local_worker_threads, thread_name_prefix="analysis-local"
         )
 
     def dispatch_ocr(self, task_id: str) -> str | None:
@@ -33,12 +35,24 @@ class LocalDispatcher:
         self._executor.submit(execute_ocr_task, task_id)
         return f"local:{task_id}"
 
+    def dispatch_ecg(self, record_id: str) -> str | None:
+        from app.services.ecg_service import execute_ecg_record
+
+        self._executor.submit(execute_ecg_record, record_id)
+        return f"local:{record_id}"
+
 
 class CeleryDispatcher:
     def dispatch_ocr(self, task_id: str) -> str | None:
         from app.workers.tasks import run_ocr_task
 
         result = run_ocr_task.apply_async(args=[task_id], queue="ocr")
+        return result.id
+
+    def dispatch_ecg(self, record_id: str) -> str | None:
+        from app.workers.tasks import run_ecg_task
+
+        result = run_ecg_task.apply_async(args=[record_id], queue="ecg")
         return result.id
 
 

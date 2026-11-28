@@ -7,7 +7,11 @@ import pytest
 from pydicom.dataset import FileDataset, FileMetaDataset
 from pydicom.uid import ExplicitVRLittleEndian, generate_uid
 
-from modules.common import CorruptInputError, ModuleNotImplementedError
+from modules.common import (
+    CorruptInputError,
+    ModuleNotImplementedError,
+    QualityInsufficientError,
+)
 from modules.medical_chart.ecg import analyze_ecg_document
 from modules.medical_chart.temperature import (
     AxisCalibration,
@@ -126,9 +130,9 @@ def test_unimplemented_imaging_inference_is_explicit() -> None:
     assert "not installed" in str(excinfo.value) or "weight" in str(excinfo.value)
 
 
-def test_ecg_and_chart_pipelines_refuse_to_fake_results() -> None:
-    with pytest.raises(ModuleNotImplementedError):
-        analyze_ecg_document(b"image")
+def test_ecg_and_chart_pipelines_do_not_fake_results() -> None:
+    with pytest.raises(QualityInsufficientError):
+        analyze_ecg_document(b"not-an-image", source_document_id="synthetic")
     with pytest.raises(ModuleNotImplementedError):
         analyze_temperature_chart(b"image")
 

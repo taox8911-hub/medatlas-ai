@@ -31,13 +31,16 @@ Every phase ends with tests and a `PROJECT_STATUS.md` update.
 
 ## v0.4 — ECG digitisation MVP
 
-- Image quality assessment and paper-corner detection; explicit quality failures.
-- Grid detection and calibration with confidence, manual override.
-- 12-lead region identification; unknown state when labels cannot be read.
-- Trace extraction, gap handling, artifact flags, signal conversion.
-- ECG workstation with original-image/ waveform comparison, R peaks and export.
-- Evaluation on a licensed ECG image set; report calibration and waveform error
-  separately from algorithm/heart-rate error.
+- [x] Image quality assessment and paper-corner detection (simple quadrilateral; explicit warning/failure)
+- [x] Grid detection and calibration with confidence; explicit/printed speed/gain
+- [x] 12-lead label OCR + standard 3×4 layout inference with inferred-label flags
+- [x] Trace extraction, gap handling, coverage/quality metrics, pixel → time/mV
+- [x] Resampling, filtering, R peaks, RR and heart rate (synthetic validation)
+- [x] ECG workstation with original-image/waveform comparison and R markers
+- [x] JSON/CSV/NPZ export with calibration and provenance
+- [ ] Real phone-photo evaluation and calibration/waveform error reporting
+- [ ] Non-standard layouts, rhythm strips and manual lead-region editing
+- [ ] WFDB export after standards compliance
 
 ## v0.5 — Temperature charts
 

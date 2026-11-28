@@ -3,6 +3,8 @@ import type {
   DashboardStats,
   DocumentDetail,
   DocumentRecord,
+  ECGRecordDetail,
+  ECGRecordSummary,
   FeatureStatus,
   LoginResponse,
   Patient,
@@ -134,5 +136,46 @@ export const systemApi = {
   features: async () => {
     const { data } = await apiClient.get<FeatureStatus[]>("/system/features");
     return data;
+  },
+};
+
+export const ecgApi = {
+  start: async (
+    documentId: string,
+    payload: {
+      page_number: number;
+      paper_speed_mm_s?: number;
+      gain_mm_mv?: number;
+      small_grid_px?: number;
+      allow_uncorrected?: boolean;
+    },
+  ) => {
+    const { data } = await apiClient.post<ECGRecordSummary>(
+      `/documents/${documentId}/ecg`,
+      payload,
+    );
+    return data;
+  },
+  get: async (recordId: string) => {
+    const { data } = await apiClient.get<ECGRecordDetail>(`/ecg/${recordId}`);
+    return data;
+  },
+  listForDocument: async (documentId: string) => {
+    const { data } = await apiClient.get<ECGRecordSummary[]>(`/documents/${documentId}/ecg`);
+    return data;
+  },
+  download: async (recordId: string, format: "json" | "csv" | "npz") => {
+    const response = await apiClient.get(`/ecg/${recordId}/export`, {
+      params: { format },
+      responseType: "blob",
+    });
+    const url = URL.createObjectURL(response.data as Blob);
+    const anchor = window.document.createElement("a");
+    anchor.href = url;
+    anchor.download = `ecg-${recordId.slice(0, 8)}.${format}`;
+    window.document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
   },
 };
